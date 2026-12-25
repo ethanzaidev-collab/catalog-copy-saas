@@ -10,15 +10,17 @@
  * secret. The first sign-in registers this copy of the app as an agent the person names and approves in the browser.
  */
 import { createHash, randomBytes, randomUUID } from "node:crypto";
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { mkdir, open as openFile, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { createServer, type Server } from "node:http";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { createRemoteJWKSet, jwtVerify } from "jose";
 import OpenAI from "openai";
 import { zodTextFormat } from "openai/helpers/zod";
+import type { z } from "zod";
 import { DECLINED, parseAnswer, type Ask } from "@/core/writer/ask";
-import { WriterStopped } from "@/core/writer/types";
+import type { Prompt } from "@/core/writer/prompt";
+import { WriterStopped, type Tokens } from "@/core/writer/types";
 
 export const OPENAI = {
   issuer: "https://auth.openai.com",
@@ -30,6 +32,8 @@ export const OPENAI = {
 export type Services = typeof OPENAI;
 
 const APP_NAME = "Factseam";
+/** Stands where the app expects an API key, so that its pages know a model writes. It is never sent anywhere. */
+export const NO_KEY = "chatgpt-plan";
 const NOT_REGISTERED = "dynamic_agent_client";
 const PLAN_SCOPE = "chatgpt.tokens.use.direct";
 const SCOPES = `openid profile email offline_access resource.invoke ${PLAN_SCOPE}`;
@@ -43,6 +47,8 @@ const LOST = new Set(["invalid_grant", "invalid_refresh_token", "token_expired",
 
 /** Its message can be shown as it is. No token ever gets into one. */
 export class PlanError extends Error {}
+/** Only a new sign-in helps. Everything else may pass by itself. */
+export class NotSignedIn extends PlanError {}
 
 interface Saved {
   /** An opaque name for this machine. */
@@ -98,6 +104,8 @@ async function listen(server: Server): Promise<number> {
 
 export class Session {
   #renewing: Promise<string> | undefined;
+  /** A token the API turned down although its time was not up. */
+  #refused: string | undefined;
   constructor(
     readonly file = ".data/chatgpt-plan.json",
     readonly services: Services = OPENAI,
@@ -158,11 +166,10 @@ export class Session {
         `The sign-in also carries your name and e-mail address; they are not kept. What is kept is in ${this.file}, for you only: treat it like a password.\n\n` +
         `Continue with ChatGPT in your browser. If it does not open, go to:\n\n${address}\n`,
     );
-    open(address);
-
     let answer: URLSearchParams | undefined;
     const timer = new AbortController();
     try {
+      open(address);
       if (lines) {
         say("Is the browser on another computer? Then its last page will not load. Copy the address of that page, paste it here and press Enter.\n");
         void (async () => {
@@ -208,8 +215,9 @@ export class Session {
   async #whoSignedIn(idToken: string, audience: string, nonce: string): Promise<string> {
     const { issuer } = this.services;
     const { body } = await send(`${issuer}/.well-known/openid-configuration`, {});
-    const { jwks_uri } = body as { jwks_uri?: string };
+    const { jwks_uri, issuer: named } = body as { jwks_uri?: string; issuer?: string };
     try {
+      if (named !== issuer) throw new Error("the configuration is somebody else's");
       const { payload } = await jwtVerify(idToken, createRemoteJWKSet(new URL(jwks_uri!)), { issuer, audience, algorithms: ["RS256", "PS256", "ES256"], requiredClaims: ["sub", "exp", "iat"] });
       if (payload.nonce === nonce) return payload.sub!;
     } catch {
@@ -218,27 +226,72 @@ export class Session {
     throw new PlanError("The identity that came back could not be verified. Nothing was saved.");
   }
 
-  /** A token that is good for a request now. Renewals are done one at a time, because each one replaces the refresh token. */
-  token(): Promise<string> {
-    this.#renewing ??= this.#fresh().finally(() => (this.#renewing = undefined));
-    return this.#renewing;
+  /**
+   * One process at a time. A renewal replaces the refresh token, and using the old one a second time ends the sign-in.
+   * A lock file is as good as this needs to be for one person on one machine: two processes that find the same
+   * forgotten lock at the same moment can still both get in.
+   */
+  async #alone<Result>(work: () => Promise<Result>): Promise<Result> {
+    const lock = `${this.file}.lock`;
+    await mkdir(path.dirname(this.file), { recursive: true });
+    for (let waited = 0; ; waited += 100) {
+      try {
+        await (await openFile(lock, "wx")).close();
+        break;
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+        // Nothing done in here takes a minute, so an older lock is from a process that died.
+        const age = await stat(lock).then(({ mtimeMs }) => Date.now() - mtimeMs, () => 0);
+        if (age > 60_000) await rm(lock, { force: true });
+        else if (waited > 45_000) throw new PlanError("Another process is busy with the sign-in. Try again in a moment.");
+        else await sleep(100);
+      }
+    }
+    try {
+      return await work();
+    } finally {
+      await rm(lock, { force: true });
+    }
+  }
+
+  /**
+   * A token that is good for a request now. `refused` is one the API has just turned down: then a newer one is fetched,
+   * whatever the clock says. In one process there is one renewal at a time, however many ask.
+   */
+  async token(refused?: string): Promise<string> {
+    if (refused) this.#refused = refused;
+    const next = () => (this.#renewing ??= this.#fresh().finally(() => (this.#renewing = undefined)));
+    const token = await next();
+    // A renewal that was on its way before the refusal may still hand out the old one.
+    return token === refused ? next() : token;
   }
 
   async #fresh(): Promise<string> {
-    const saved = await this.read();
-    if (!saved?.tokens || !saved.clientId) throw new PlanError(`Not signed in with ChatGPT. ${SIGN_IN}`);
-    if (saved.tokens.expiresAt - Date.now() > RENEW_BEFORE) return saved.tokens.access;
-    const { status, body } = await post(this.services.token, { grant_type: "refresh_token", client_id: saved.clientId, refresh_token: saved.tokens.refresh, resource: this.services.api });
-    const answer = body as TokenAnswer;
-    if (status === 200 && answer.access_token) {
-      await this.#write({ ...saved, tokens: { access: answer.access_token, refresh: answer.refresh_token ?? saved.tokens.refresh, expiresAt: Date.now() + (answer.expires_in ?? 3600) * 1000 } });
-      return answer.access_token;
-    }
-    if (LOST.has(codeOf(answer))) {
-      await this.#write({ ...saved, tokens: undefined });
-      throw new PlanError(`The sign-in with ChatGPT is no longer valid. ${SIGN_IN}`);
-    }
-    throw new PlanError(`The sign-in could not be renewed just now (HTTP ${status}).`);
+    const good = (saved: Saved | undefined) => {
+      const { access, expiresAt } = saved?.tokens ?? { access: undefined, expiresAt: 0 };
+      return access && access !== this.#refused && expiresAt - Date.now() > RENEW_BEFORE ? access : undefined;
+    };
+    return (
+      good(await this.read()) ??
+      this.#alone(async () => {
+        const saved = await this.read();
+        if (!saved?.tokens || !saved.clientId) throw new NotSignedIn(`Not signed in with ChatGPT. ${SIGN_IN}`);
+        // Another process may have renewed it while this one waited.
+        const meanwhile = good(saved);
+        if (meanwhile) return meanwhile;
+        const { status, body } = await post(this.services.token, { grant_type: "refresh_token", client_id: saved.clientId, refresh_token: saved.tokens.refresh, resource: this.services.api });
+        const answer = body as TokenAnswer;
+        if (status === 200 && answer.access_token) {
+          await this.#write({ ...saved, tokens: { access: answer.access_token, refresh: answer.refresh_token ?? saved.tokens.refresh, expiresAt: Date.now() + (answer.expires_in ?? 3600) * 1000 } });
+          return answer.access_token;
+        }
+        if (LOST.has(codeOf(answer))) {
+          await this.#write({ ...saved, tokens: undefined });
+          throw new NotSignedIn(`The sign-in with ChatGPT is no longer valid. ${SIGN_IN}`);
+        }
+        throw new PlanError(`The sign-in could not be renewed just now (HTTP ${status}).`);
+      })
+    );
   }
 
   /** The models this account may use on its plan. */
@@ -262,19 +315,21 @@ export class Session {
   }
 
   /** Whether OpenAI confirmed that the sign-in is ended. The registration is kept for the next one. */
-  async logout(): Promise<boolean> {
-    const saved = await this.read();
-    if (!saved?.tokens) return true;
-    let ended = false;
-    try {
-      const { body } = await send(`${this.services.issuer}/.well-known/openid-configuration`, {});
-      const { revocation_endpoint } = body as { revocation_endpoint?: string };
-      if (revocation_endpoint) ended = (await post(revocation_endpoint, { token: saved.tokens.refresh, token_type_hint: "refresh_token", client_id: saved.clientId! })).status === 200;
-    } catch {
-      // Forgotten here either way; the caller says that it was not confirmed.
-    }
-    await this.#write({ ...saved, tokens: undefined });
-    return ended;
+  logout(): Promise<boolean> {
+    return this.#alone(async () => {
+      const saved = await this.read();
+      if (!saved?.tokens) return true;
+      let ended = false;
+      try {
+        const { body } = await send(`${this.services.issuer}/.well-known/openid-configuration`, {});
+        const { revocation_endpoint } = body as { revocation_endpoint?: string };
+        if (revocation_endpoint) ended = (await post(revocation_endpoint, { token: saved.tokens.refresh, token_type_hint: "refresh_token", client_id: saved.clientId! })).status === 200;
+      } catch {
+        // Forgotten here either way; the caller says that it was not confirmed.
+      }
+      await this.#write({ ...saved, tokens: undefined });
+      return ended;
+    });
   }
 }
 
@@ -285,11 +340,22 @@ const STOP: Record<string, string> = {
   subscription_sharing_unsupported_capability: "The ChatGPT plan does not support this request or this model.",
 };
 
-/** The same prompts and shapes as with an API key; only the way there differs. This route is always a stream, and takes no limit on the length. */
-export function askOnPlan(session: Session): Ask {
-  let over: WriterStopped | undefined;
-  const once: Ask = async (prompt, shape, model) => {
-    const client = new OpenAI({ apiKey: await session.token(), baseURL: session.services.api, maxRetries: 0, timeout: 120_000 });
+const BUSY = new Set(["subscription_sharing_usage_unavailable", "subscription_sharing_user_unavailable"]);
+
+/** What the service answered in the place of copy. Only status and code are kept: its message may repeat what was sent. */
+class Turned extends Error {
+  readonly code: string;
+  constructor(readonly status: number | undefined, from: unknown) {
+    super("the ChatGPT plan turned the request down");
+    const { code } = (from ?? {}) as { code?: unknown };
+    this.code = typeof code === "string" && /^[\w.-]{1,60}$/.test(code) ? code : "";
+  }
+}
+
+/** One request, as a stream: this route gives nothing else, and takes no limit on the length. */
+async function once<Shape extends z.ZodType>(session: Session, token: string, prompt: Prompt, shape: Shape, model: string): Promise<{ value: z.output<Shape>; tokens: Tokens }> {
+  const client = new OpenAI({ apiKey: token, baseURL: session.services.api, maxRetries: 0, timeout: 120_000 });
+  try {
     const stream = await client.responses.create({
       model,
       instructions: prompt.system,
@@ -303,7 +369,8 @@ export function askOnPlan(session: Session): Ask {
     for await (const event of stream) {
       if (event.type === "response.output_text.delta") text += event.delta;
       if (event.type === "response.refusal.delta" || event.type === "response.refusal.done") declined = true;
-      if (event.type === "response.failed") throw new Error(`the model failed: ${event.response.error?.code ?? "no reason given"}`);
+      if (event.type === "response.failed") throw new Turned(undefined, event.response.error);
+      if (event.type === "error") throw new Turned(undefined, event);
       if (event.type === "response.incomplete") {
         const reason = event.response.incomplete_details?.reason;
         if (reason === "content_filter") throw new WriterStopped(DECLINED);
@@ -316,28 +383,50 @@ export function askOnPlan(session: Session): Ask {
         return { value: parseAnswer(text, shape), tokens: { input: usage?.input_tokens ?? 0, output: usage?.output_tokens ?? 0 } };
       }
     }
-    throw new Error("the answer broke off");
-  };
+  } catch (error) {
+    if (error instanceof OpenAI.APIConnectionError) throw new Error("the ChatGPT plan could not be reached");
+    // Also for an error in the middle of a stream: the library throws those without a status.
+    if (error instanceof OpenAI.APIError) throw new Turned(error.status as number | undefined, error);
+    throw error;
+  }
+  throw new Error("the answer broke off");
+}
+
+/**
+ * The same prompts and shapes as with an API key; only the way there differs. What cannot get better stops the
+ * product for good (WriterStopped); everything else is thrown as it is and goes back to the queue.
+ * `pauses`: how long to wait before asking a busy service again. `rest`: how long to leave it alone once a limit is reached.
+ */
+export function askOnPlan(session: Session, { pauses = [1_500, 4_000], rest = 5 * 60_000 } = {}): Ask {
+  let fullUntil = 0;
   return async (prompt, shape, model) => {
-    for (const pause of [1_500, 4_000, 0]) {
-      // Once the limit is reached, the rest of a batch does not knock again.
-      if (over) throw over;
+    let refused: string | undefined;
+    for (let attempt = 0; ; ) {
+      // Once the limit is reached, the rest of a batch does not knock again for a while.
+      if (Date.now() < fullUntil) throw new WriterStopped(STOP[LIMIT]!);
+      const token = await session.token(refused).catch((error: unknown) => {
+        throw error instanceof NotSignedIn ? new WriterStopped(error.message) : error;
+      });
       try {
-        return await once(prompt, shape, model);
+        return await once(session, token, prompt, shape, model);
       } catch (error) {
-        if (error instanceof PlanError) throw new WriterStopped(error.message);
-        if (!(error instanceof OpenAI.APIError)) throw error;
-        const { status, code } = error as { status?: number; code?: string | null };
-        if (status === 503 && pause) {
+        if (!(error instanceof Turned)) throw error;
+        const { status, code } = error;
+        // A token can be turned down before its time is up. Only when a new one fares no better does the person have to sign in again.
+        if (status === 401 && !refused) {
+          refused = token;
+          continue;
+        }
+        const pause = pauses[attempt++];
+        if ((status === 503 || BUSY.has(code)) && pause !== undefined) {
           await sleep(pause);
           continue;
         }
-        const stop = STOP[code ?? ""] ?? (status === 401 || status === 403 ? `ChatGPT did not accept the sign-in or this use of it. Look at ${USAGE}, or sign in again.` : undefined);
-        const stopped = stop ? new WriterStopped(stop) : undefined;
-        if (code === LIMIT) over = stopped;
-        throw stopped ?? new Error(status ? `the ChatGPT plan answered ${status}` : "the ChatGPT plan could not be reached");
+        if (code === LIMIT) fullUntil = Date.now() + rest;
+        const stop = STOP[code] ?? (status === 401 || status === 403 ? `ChatGPT did not accept the sign-in or this use of it. Look at ${USAGE}, or sign in again.` : undefined);
+        if (stop) throw new WriterStopped(stop);
+        throw new Error(status ? `the ChatGPT plan answered ${status}` : `the model failed${code ? `: ${code}` : ""}`);
       }
     }
-    throw new Error("the ChatGPT plan is not answering");
   };
 }

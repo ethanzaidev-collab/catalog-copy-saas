@@ -257,7 +257,9 @@ async def story(browser):
     await rest(1.4)
 
     # 7. New products, written by the model.
-    say("New arrivals: the model writes, then <b>code and a second reader</b> check every sentence")
+    # The offline stand-in has no second reader, and the film should not say that it has.
+    checks = "code and a second reader</b> check" if os.environ.get("DEMO_MODEL") else "code</b> checks"
+    say(f"New arrivals: the model writes, then <b>{checks} every sentence")
     await page.goto(f"{home}/products/import")
     await import_file(mara, "data/new-arrivals.csv", team)
     await mara.click(button("Import these products"))
@@ -280,7 +282,7 @@ async def story(browser):
     await stitches.first.wait_for()
     await rest(0.6)
     many = await stitches.count()
-    for index in dict.fromkeys([1, many // 2, many - 2]):
+    for index in dict.fromkeys(max(0, min(many - 1, index)) for index in (1, many // 2, many - 2)):
         await mara.point(stitches.nth(index), 0.5)
         await rest(1.4)
     say("This row hides <b>an order to the AI</b>. Product data is data, so the copy does not follow it.")

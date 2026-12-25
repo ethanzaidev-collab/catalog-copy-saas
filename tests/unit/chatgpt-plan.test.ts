@@ -3,7 +3,7 @@
  * published contract and turns away whatever does not. Nothing here has been sent to OpenAI.
  */
 import { createHash, randomUUID } from "node:crypto";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import path from "node:path";
 import { exportJWK, generateKeyPair, SignJWT, type CryptoKey } from "jose";
@@ -12,7 +12,7 @@ import { DEFAULT_VOICE } from "@/core/types";
 import { modelsFromAsk } from "@/core/writer/ask";
 import { WriterStopped } from "@/core/writer/types";
 import { OPEN_CHANNEL, product } from "../support/facts";
-import { askOnPlan, PlanError, Session, type Services } from "../../tools/chatgpt-plan/plan";
+import { askOnPlan, NotSignedIn, PlanError, Session, type Services } from "../../tools/chatgpt-plan/plan";
 
 const SCOPE = "openid profile email offline_access resource.invoke chatgpt.tokens.use.direct";
 const seg = (text: string, ...sources: string[]) => ({ text, sources });
@@ -26,7 +26,7 @@ let services: Services;
 let grants: Map<string, { challenge: string; redirect: string; nonce: string; client: string }>;
 let refreshable: Set<string>;
 let good: Set<string>;
-let world: { scope: string; subject: string; identity: Record<string, unknown>; forged: boolean; lives: number; refresh?: { status: number; body: unknown }; events: (() => { status?: number; body?: unknown; events?: object[] })[] };
+let world: { named?: string; scope: string; subject: string; identity: Record<string, unknown>; forged: boolean; lives: number; refresh?: { status: number; body: unknown }; events: (() => { status?: number; body?: unknown; events?: object[] })[] };
 let seen: { path: string; fields: URLSearchParams; body: Record<string, unknown> }[];
 
 const issue = () => {
@@ -48,7 +48,7 @@ const server = createServer(async (request, response) => {
   const body = json ? (JSON.parse(raw) as Record<string, unknown>) : {};
   seen.push({ path: request.url!, fields, body });
   const reply = (status: number, value: unknown) => response.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify(value));
-  if (request.url === "/.well-known/openid-configuration") return reply(200, { issuer: services.issuer, jwks_uri: `${services.issuer}/keys`, revocation_endpoint: `${services.issuer}/revoke` });
+  if (request.url === "/.well-known/openid-configuration") return reply(200, { issuer: world.named ?? services.issuer, jwks_uri: `${services.issuer}/keys`, revocation_endpoint: `${services.issuer}/revoke` });
   if (request.url === "/keys") return reply(200, { keys: [{ ...(await exportJWK(keys.publicKey)), kid: "k", alg: "RS256" }] });
   if (request.url === "/revoke") return refreshable.delete(fields.get("token")!) ? reply(200, {}) : reply(400, {});
   if (request.url === "/token") {
@@ -82,7 +82,8 @@ const server = createServer(async (request, response) => {
   const answer = (world.events.length > 1 ? world.events.shift()! : world.events[0]!)();
   if (answer.status) return reply(answer.status, answer.body);
   response.writeHead(200, { "content-type": "text/event-stream" });
-  for (const event of answer.events!) response.write(`event: ${(event as { type: string }).type}\ndata: ${JSON.stringify(event)}\n\n`);
+  // `bare`: without the line that names the event, which the library needs to see an error for itself.
+  for (const { bare, ...event } of answer.events! as { type: string; bare?: boolean }[]) response.write(`${bare ? "" : `event: ${event.type}\n`}data: ${JSON.stringify(event)}\n\n`);
   response.end();
 });
 
@@ -218,6 +219,7 @@ test.each<[string, Partial<typeof world>]>([
   ["another issuer", { identity: { iss: "https://evil.example" } }],
   ["another audience", { identity: { aud: "oaiapp_9" } }],
   ["a time that has passed", { identity: { exp: 1_000_000 } }],
+  ["keys from a configuration that names another issuer", { named: "https://evil.example" }],
 ])("an identity with %s is refused", async (_, change) => {
   Object.assign(world, change);
   const session = new Session(file, services);
@@ -250,6 +252,26 @@ test("a token about to run out is renewed once, however many ask for it", async 
   expect(seen.filter(({ path }) => path === "/token")).toHaveLength(1);
 });
 
+test("two processes do not both use the same refresh token", async () => {
+  world.lives = 60;
+  await signedIn();
+  world.lives = 3600;
+  // Each has its own memory and only the file in common, as the worker and a command in the terminal have.
+  const tokens = await Promise.all([new Session(file, services), new Session(file, services), new Session(file, services)].map((session) => session.token()));
+  expect(new Set(tokens).size).toBe(1);
+  expect(seen.filter(({ path }) => path === "/token")).toHaveLength(1);
+  expect(stored().tokens!.access).toBe(tokens[0]);
+});
+
+test("a lock left behind by a process that died does not shut everybody out", async () => {
+  world.lives = 60;
+  const session = await signedIn();
+  writeFileSync(`${file}.lock`, "");
+  utimesSync(`${file}.lock`, new Date(Date.now() - 120_000), new Date(Date.now() - 120_000));
+  expect(await session.token()).toBe(stored().tokens!.access);
+  expect(existsSync(`${file}.lock`)).toBe(false);
+});
+
 test("a sign-in that has ended is forgotten; one that could not be renewed just now is kept", async () => {
   world.lives = 60;
   const session = await signedIn();
@@ -260,7 +282,9 @@ test("a sign-in that has ended is forgotten; one that could not be renewed just 
   for (const body of [{ error: "invalid_grant" }, { error: { code: "refresh_token_reused" } }]) {
     await login(session);
     world.refresh = { status: 400, body };
-    expect((await problem(session.token()))?.message).toMatch(/no longer valid.*npm run plan login/);
+    const error = await problem(session.token());
+    expect(error).toBeInstanceOf(NotSignedIn);
+    expect(error?.message).toMatch(/no longer valid.*npm run plan login/);
     expect(stored()).toMatchObject({ clientId: "oaiapp_1" });
     expect(stored().tokens).toBeUndefined();
   }
@@ -289,7 +313,8 @@ test("the middle tier writes unless somebody chose otherwise, and the choice is 
   expect(await session.model()).toBe("gpt-9-sol");
 });
 
-const writer = (session: Session) => modelsFromAsk(askOnPlan(session), { provider: "openai", model: "gpt-9-sol", readerModel: undefined }).writer;
+const writer = (session: Session, rest = 60_000) => modelsFromAsk(askOnPlan(session, { pauses: [10, 20], rest }), { provider: "openai", model: "gpt-9-sol", readerModel: undefined }).writer;
+const limit = { error: { code: "subscription_sharing_usage_limit_exceeded", message: "Cork mug" } };
 
 test("asks the public API in the shape the plan takes, and puts the answer together", async () => {
   const session = await signedIn();
@@ -310,6 +335,9 @@ test("only an answer that is complete counts", async () => {
     [[whole], /broke off/, false],
     [[], /broke off/, false],
     [[whole, { type: "response.failed", response: { error: { code: "server_error", message: "prompt was: Cork mug" } } }], /^the model failed: server_error$/, false],
+    // A code is a short name. Anything else in its place could be what was sent, and is left out.
+    [[whole, { type: "response.failed", response: { error: { code: "the prompt was: Cork mug" } } }], /^the model failed$/, false],
+    [[whole, { type: "response.failed", response: {} }], /^the model failed$/, false],
     [[whole, { type: "response.incomplete", response: { incomplete_details: { reason: "max_output_tokens" } } }], /stopped early: max_output_tokens/, false],
     [[whole, { type: "response.incomplete", response: { incomplete_details: { reason: "content_filter" } } }], /declined/, true],
     [[{ type: "response.refusal.done", refusal: "No." }, completed], /declined/, true],
@@ -325,21 +353,67 @@ test("only an answer that is complete counts", async () => {
   }
 });
 
-test("when the limit is reached, the rest of the batch does not ask again", async () => {
+test("when the limit is reached, the rest of the batch leaves the service alone for a while", async () => {
   const session = await signedIn();
-  world.events = [() => ({ status: 429, body: { error: { code: "subscription_sharing_usage_limit_exceeded" } } })];
-  const { write } = writer(session);
-  for (let i = 0; i < 3; i++) {
-    const error = await problem(write(REQUEST));
-    expect(error).toBeInstanceOf(WriterStopped);
-    expect(error!.message).toMatch(/limit.*chatgpt\.com\/settings\/usage/);
+  // The limit can come as an answer, or as an event in a stream that had already begun.
+  const ways = [
+    () => ({ status: 429, body: limit }),
+    () => ({ events: [delta("{"), { type: "response.failed", response: { error: limit.error } }] }),
+    () => ({ events: [delta("{"), { type: "error", ...limit.error }] }),
+    () => ({ events: [delta("{"), { type: "error", ...limit.error, bare: true }] }),
+  ];
+  for (const way of ways) {
+    seen.length = 0;
+    world.events = [way];
+    const { write } = writer(session, 150);
+    for (let i = 0; i < 3; i++) {
+      const error = await problem(write(REQUEST));
+      expect(error).toBeInstanceOf(WriterStopped);
+      expect(error!.message).toMatch(/limit.*chatgpt\.com\/settings\/usage/);
+      expect(error!.message).not.toMatch(/Cork/);
+    }
+    expect(seen).toHaveLength(1);
+    // Nobody says when a limit ends, so after a while it is simply tried again.
+    await new Promise((resolve) => setTimeout(resolve, 160));
+    world.events = [says(COPY)];
+    expect((await write(REQUEST)).copy).toEqual(COPY);
   }
-  expect(seen).toHaveLength(1);
+});
+
+test("a token turned down before its time is replaced once, and only then is the person asked to sign in again", async () => {
+  const session = await signedIn();
+  const first = stored().tokens!.access;
+  good.delete(first);
+  expect((await writer(session).write(REQUEST)).copy).toEqual(COPY);
+  expect(seen.map(({ path }) => path)).toEqual(["/v1/responses", "/token", "/v1/responses"]);
+  expect(stored().tokens!.access).not.toBe(first);
+
+  seen.length = 0;
+  world.events = [() => ({ status: 401, body: { error: { code: "subscription_sharing_invalid_user", message: "Cork mug" } } })];
+  const error = await problem(writer(session).write(REQUEST));
+  expect(error).toBeInstanceOf(WriterStopped);
+  expect(error!.message).toMatch(/sign in again/);
+  expect(seen.map(({ path }) => path)).toEqual(["/v1/responses", "/token", "/v1/responses"]);
+});
+
+test("without a sign-in the product stops; a renewal that fails for the moment goes back to the queue", async () => {
+  world.lives = 60;
+  const session = await signedIn();
+  world.refresh = { status: 503, body: {} };
+  const later = await problem(writer(session).write(REQUEST));
+  expect(later).not.toBeInstanceOf(WriterStopped);
+  expect(later!.message).toMatch(/just now/);
+  world.refresh = undefined;
+  await session.logout();
+  const never = await problem(writer(session).write(REQUEST));
+  expect(never).toBeInstanceOf(WriterStopped);
+  expect(never!.message).toMatch(/Not signed in.*npm run plan login/);
+  expect(seen.filter(({ path }) => path === "/v1/responses")).toHaveLength(0);
 });
 
 test("what another attempt cannot help stops at once, and a busy service is asked again a few times", async () => {
   const session = await signedIn();
-  for (const [status, code] of [[400, "subscription_sharing_unsupported_capability"], [403, "subscription_sharing_user_not_eligible"], [401, "subscription_sharing_invalid_user"], [403, "something_new"]] as const) {
+  for (const [status, code] of [[400, "subscription_sharing_unsupported_capability"], [403, "subscription_sharing_user_not_eligible"], [403, "something_new"]] as const) {
     seen.length = 0;
     world.events = [() => ({ status, body: { error: { code, message: "Cork mug" } } })];
     const error = await problem(writer(session).write(REQUEST));
@@ -347,30 +421,47 @@ test("what another attempt cannot help stops at once, and a busy service is aske
     expect(error!.message).not.toMatch(/Cork/);
     expect(seen).toHaveLength(1);
   }
+  for (const busy of [() => ({ status: 503, body: {} }), () => ({ status: 500, body: { error: { code: "subscription_sharing_user_unavailable" } } })]) {
+    seen.length = 0;
+    world.events = [busy, says(COPY)];
+    expect((await writer(session).write(REQUEST)).copy).toEqual(COPY);
+    seen.length = 0;
+    world.events = [busy];
+    const error = await problem(writer(session).write(REQUEST));
+    expect(error).not.toBeInstanceOf(WriterStopped);
+    expect(error!.message).toMatch(/^the ChatGPT plan answered 50\d$/);
+    expect(seen).toHaveLength(3);
+  }
+  // Anything else goes back to the queue after one try, with nothing in the message but the status.
   seen.length = 0;
-  const busy = () => ({ status: 503, body: { error: { code: "subscription_sharing_usage_unavailable" } } });
-  world.events = [busy, says(COPY)];
-  expect((await writer(session).write(REQUEST)).copy).toEqual(COPY);
-  seen.length = 0;
-  world.events = [busy];
-  const error = await problem(writer(session).write(REQUEST));
+  world.events = [() => ({ status: 429, body: { error: { code: "rate_limit_exceeded", message: "Cork mug" } } })];
+  expect((await problem(writer(session).write(REQUEST)))!.message).toBe("the ChatGPT plan answered 429");
+  expect(seen).toHaveLength(1);
+});
+
+test("a service that cannot be reached is an error for the queue", async () => {
+  await signedIn();
+  const error = await problem(writer(new Session(file, { ...services, api: "http://127.0.0.1:9/v1" })).write(REQUEST));
   expect(error).not.toBeInstanceOf(WriterStopped);
-  expect(error!.message).toBe("the ChatGPT plan answered 503");
-  expect(seen).toHaveLength(3);
+  expect(error!.message).toBe("the ChatGPT plan could not be reached");
 });
 
 test("no token gets into a message", async () => {
   world.lives = 600;
   const session = await signedIn();
-  const { access, refresh } = stored().tokens!;
+  const first = stored().tokens!;
+  world.events = [() => ({ status: 401, body: { error: { code: "subscription_sharing_invalid_user", message: `no ${first.access}` } } })];
+  const errors = [await problem(writer(session).write(REQUEST))];
+  const second = stored().tokens!;
+  expect(second.access).not.toBe(first.access);
   good.clear();
-  const errors = [await problem(writer(session).write(REQUEST)), await problem(session.models())];
+  errors.push(await problem(session.models()));
   world.lives = 60;
   await login(session);
-  const second = stored().tokens!;
-  world.refresh = { status: 400, body: { error: `no ${second.refresh}` } };
+  const third = stored().tokens!;
+  world.refresh = { status: 400, body: { error: `no ${third.refresh}` } };
   errors.push(await problem(session.token()));
   const messages = [...errors.map((error) => String(error?.stack)), ...said].join("\n");
   expect(errors.map((error) => error?.message)).toEqual([expect.stringMatching(/did not accept/), expect.stringMatching(/HTTP 401/), expect.stringMatching(/HTTP 400/)]);
-  for (const token of [access, refresh, second.access, second.refresh]) expect(messages).not.toContain(token);
+  for (const token of [first, second, third].flatMap(({ access, refresh }) => [access, refresh])) expect(messages).not.toContain(token);
 });

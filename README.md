@@ -129,7 +129,7 @@ Every setting is explained in [.env.example](.env.example). To let a real model 
 
 To use Stripe's test mode, set `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET`, run `npm run payments:setup` once, and send the event types `v1.customer.subscription.created`, `.updated` and `.deleted` as thin events to `/api/webhooks/payments`.
 
-**With your ChatGPT plan instead of a key.** `npm run plan login` opens OpenAI's [Sign in with ChatGPT](https://developers.openai.com/siwc/token-sharing-open-source) for open-source apps, and `npm run plan start` runs the built app with that plan as the writer. This is a tool next to the app, in `tools/chatgpt-plan`, and neither a setting of it nor part of the container image: under [OpenAI's terms](https://openai.com/policies/sign-in-with-chatgpt-terms/) a plan may only serve the person who signed in, and an app with many teams needs an API key. The sign-in is kept in `.data/chatgpt-plan.json`, readable by you only. `npm run plan logout` ends it.
+**With your ChatGPT plan instead of a key.** `npm run plan login` opens OpenAI's [Sign in with ChatGPT](https://developers.openai.com/siwc/token-sharing-open-source) for open-source apps, and after `npm run build`, `npm run plan start` runs the app with that plan as the writer. This is a tool next to the app, in `tools/chatgpt-plan`, and neither a setting of it nor part of the container image: under [OpenAI's terms](https://openai.com/policies/sign-in-with-chatgpt-terms/) a plan may only serve the person who signed in, and an app with many teams needs an API key. The sign-in is kept in `.data/chatgpt-plan.json`, readable by you only. `npm run plan logout` ends it. Its tests run against a stand-in built from OpenAI's published contract.
 
 ## Tests
 

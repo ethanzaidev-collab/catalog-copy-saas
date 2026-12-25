@@ -1,7 +1,8 @@
 /** npm run plan login | status | models | logout | start. See plan.ts for what this is and is not for. */
 import { spawn } from "node:child_process";
+import { existsSync } from "node:fs";
 import { createInterface } from "node:readline";
-import { PlanError, Session, USAGE } from "./plan";
+import { NO_KEY, PlanError, Session, USAGE } from "./plan";
 
 const session = new Session();
 
@@ -33,9 +34,10 @@ const commands: Record<string, () => Promise<void>> = {
   },
   /** The built app as `npm start` runs it, on this machine only, with another worker. */
   async start() {
+    if (!existsSync(".next/BUILD_ID")) throw new PlanError("The app is not built yet. Run `npm run build` first.");
     await session.token();
-    // The pages only want to know that a model writes, and which. The worker below never uses a key.
-    Object.assign(process.env, { LLM_PROVIDER: "openai", OPENAI_API_KEY: "none", OPENAI_MODEL: await session.model() });
+    // What is set here wins over .env. The pages only want to know that a model writes, and which.
+    Object.assign(process.env, { LLM_PROVIDER: "openai", OPENAI_API_KEY: NO_KEY, OPENAI_MODEL: await session.model() });
     process.argv.push("--built", "--worker=tools/chatgpt-plan/worker.ts");
     await import("../../scripts/dev");
   },

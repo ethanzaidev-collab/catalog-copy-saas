@@ -2,8 +2,9 @@
 import { modelsFromAsk } from "@/core/writer/ask";
 import { env } from "@/server/env";
 import { runWorker } from "@/worker/run";
-import { askOnPlan, Session } from "./plan";
+import { askOnPlan, NO_KEY, Session } from "./plan";
 
 const { llm } = env();
-if (llm.provider === "offline") throw new Error("Start this with `npm run plan start`.");
+// Any other setting would send the model names of an API key to the plan.
+if (llm.provider !== "openai" || llm.apiKey !== NO_KEY) throw new Error("Start this with `npm run plan start`.");
 runWorker(modelsFromAsk(askOnPlan(new Session()), llm));
