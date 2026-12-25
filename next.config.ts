@@ -4,12 +4,13 @@ const config: NextConfig = {
   // The container image copies only what the server needs; `next start` wants the normal output.
   ...(process.env.BUILD_STANDALONE === "1" ? { output: "standalone" as const } : {}),
   poweredByHeader: false,
-  // `next dev` would otherwise write into the AGENTS.md of whoever works on this folder.
+  // This and agentUpgrade below: `next dev` would otherwise write into the AGENTS.md of whoever works on this folder.
   agentRules: false,
   reactStrictMode: true,
   // The pg driver and the queue use Node.js features that do not survive bundling.
   serverExternalPackages: ["pg", "pg-boss", "nodemailer", "better-auth"],
   experimental: {
+    agentUpgrade: false,
     // Product files may have 5 MB; the importer checks that limit itself and says so in words.
     serverActions: { bodySizeLimit: "6mb" },
   },
