@@ -38,7 +38,12 @@ export async function receiveNotice(body: string, signature: string | null): Pro
 
 const TEAM_ID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
-/** Reads the subscription from the provider and stores it. One at a time per subscription, so an old answer cannot overwrite a newer one. */
+/**
+ * Reads the subscription from the provider and stores it. One at a time per subscription, so an old answer cannot
+ * overwrite a newer one. The lock has to last from the question to the stored answer, so this is the one place
+ * where a transaction waits for the provider. It runs in the worker, which has connections of its own and takes
+ * one such job at a time; nothing a person waits for is behind it.
+ */
 export async function syncSubscription(subscriptionId: string, eventId?: string): Promise<string> {
   return withScope({}, async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`subscription ${subscriptionId}`}, 0))`);

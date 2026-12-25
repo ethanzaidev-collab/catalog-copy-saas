@@ -25,6 +25,28 @@ export function stripe(): Stripe {
   return holder.factseamStripe;
 }
 
+/**
+ * For calls that a person is waiting for: one time limit for all of them together. When time is up, the answer
+ * that is still awaited is no longer waited for, and no further call is started. That one call may still arrive
+ * at the provider, which is why `timeUp` is there to ask.
+ */
+export function patiently(milliseconds: number): { timeUp: AbortSignal; call: <T>(work: () => Promise<T>) => Promise<T> } {
+  const timeUp = AbortSignal.timeout(milliseconds);
+  const late = new Promise<never>((_, reject) => timeUp.addEventListener("abort", () => reject(timeUp.reason as Error), { once: true }));
+  // Mostly nobody is waiting when it fires.
+  late.catch(() => undefined);
+  return {
+    timeUp,
+    call: async (work) => {
+      timeUp.throwIfAborted();
+      const answer = work();
+      // Left behind when time is up; what it says then interests nobody.
+      answer.catch(() => undefined);
+      return Promise.race([answer, late]);
+    },
+  };
+}
+
 const isGone = (error: unknown) => error instanceof Stripe.errors.StripeInvalidRequestError && error.code === "resource_missing";
 
 /** What went wrong, in words for the person at the screen. Card errors come with a message made for that. */

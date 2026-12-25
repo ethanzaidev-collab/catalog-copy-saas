@@ -1,11 +1,12 @@
 /** The public API as a program sees it: real requests to the route handlers, with a key. */
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { z } from "zod";
 import { GET as approved } from "@/app/api/v1/copy/[sku]/route";
 import { POST as check } from "@/app/api/v1/check/route";
 import { POST as webhook } from "@/app/api/webhooks/payments/route";
 import { closeDatabase } from "@/server/db";
 import { operations } from "@/server/operations";
-import { executeInTeam, executeWithKey, type TeamOperation } from "@/server/operations/core";
+import { EVERYONE, executeInTeam, executeWithKey, outside, teamOperation, type TeamOperation } from "@/server/operations/core";
 import { closeQueue } from "@/server/queue";
 import { admin, buildWorld, fingerprint, type World } from "../support/world";
 
@@ -74,6 +75,9 @@ describe("the key", () => {
     for (const operation of [operations.createKey, operations.pauseBatch]) {
       await expect(executeWithKey({ ...operation, api: true } as TeamOperation, `Bearer ${world.key}`, {})).rejects.toThrow("not part of the API");
     }
+    // Nor what ends its transaction and comes back for another one: there a person is asked again who they are, and a key was asked once.
+    const away = teamOperation({ name: "test.away", roles: EVERYONE, api: true, input: z.strictObject({}), run: async () => outside(async () => "done") });
+    await expect(executeWithKey(away, `Bearer ${world.key}`, {})).rejects.toThrow("leaves its transaction");
   });
 
   test("more than 120 uses in a minute are refused, and another key is not affected", async () => {

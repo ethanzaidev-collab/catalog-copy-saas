@@ -194,6 +194,8 @@ export const subscriptions = app.table("subscriptions", {
   periodEnd: at("period_end"),
   endsWithPeriod: boolean("ends_with_period").notNull().default(false),
   syncedAt: at("synced_at"),
+  /** Somebody is changing this team's billing at the provider and may take until then. See hold() in operations/billing.ts. */
+  busyUntil: at("busy_until"),
   createdAt: at("created_at").notNull().defaultNow(),
 });
 

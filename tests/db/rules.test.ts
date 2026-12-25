@@ -6,7 +6,7 @@ import { CHANNELS } from "@/core/channels";
 import { closeDatabase } from "@/server/db";
 import { OperationError } from "@/server/errors";
 import { operations } from "@/server/operations";
-import { executeInTeam } from "@/server/operations/core";
+import { executeInTeam, type OutputOf } from "@/server/operations/core";
 import { closeQueue } from "@/server/queue";
 import type { Role } from "@/server/schema";
 import { giveUp, recheckImport, writeItem } from "@/server/writing";
@@ -286,6 +286,30 @@ describe("writing one part again", () => {
     expect(draft!.copy.bullets).toEqual(LYING.bullets);
   });
 
+  test("copy that was turned down and could not be written again is still turned down", async () => {
+    const reject = (itemId: string) => executeInTeam(operations.rejectItem, as("reviewer"), world.slug, { itemId, version: 2, note: "Not like this" });
+    const refused = await fresh(LYING);
+    // Accepted first and turned down after that: the last word counts.
+    await approve("owner", refused.itemId, 2, "Accepted with a reason");
+    await reject(refused.itemId);
+    await ask(refused.itemId, 2, "description.1");
+    await giveUp(refused.job, "No other wording was found for this part.");
+    expect(await item(refused.itemId)).toMatchObject({ status: "rejected", error: "No other wording was found for this part." });
+
+    // Copy that was waiting for a decision waits for it again.
+    const open = await fresh(LYING);
+    await ask(open.itemId, 2, "description.1");
+    await giveUp(open.job, "No other wording was found for this part.");
+    expect((await item(open.itemId)).status).toBe("flagged");
+
+    // And a new wording is new copy, whatever was said about the old one.
+    const rewritten = await fresh(LYING);
+    await reject(rewritten.itemId);
+    await ask(rewritten.itemId, 2, "description.1");
+    expect(await writeItem({ ...rewritten.job, rewrite: { path: "description.1" as const, version: 2 } }, writerOf(HONEST, "A calm shape."))).toBe("written");
+    expect((await item(rewritten.itemId)).status).toBe("ready");
+  });
+
   test("a slow answer to an old request does not land in a newer one", async () => {
     const { itemId, job } = await fresh(LYING);
     await ask(itemId, 2, "description.1");
@@ -338,7 +362,7 @@ test("the record is read page by page, newest first, without gaps", async () => 
   const seen: number[] = [];
   let before: number | null = null;
   do {
-    const page: Awaited<ReturnType<typeof operations.listRecord.run>> = await executeInTeam(operations.listRecord, as("owner"), world.slug, { before });
+    const page: OutputOf<typeof operations.listRecord> = await executeInTeam(operations.listRecord, as("owner"), world.slug, { before });
     seen.push(...page.rows.map((row) => row.id));
     before = page.older;
   } while (before);

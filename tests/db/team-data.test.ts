@@ -122,6 +122,42 @@ describe("deleting a team", () => {
       client.customers.del = del;
     }
     expect(await query("select 1 from app.teams where id = $1", [world.teamId])).toHaveLength(1);
+    // And it can be tried again at once: nothing of the failed attempt stands in the way.
+    expect(await remove()).toEqual({ deleted: true });
+  });
+
+  test("holds no transaction open while it talks to the provider", async () => {
+    await pay();
+    const { stripe } = await import("@/server/payments");
+    const client = stripe();
+    const del = client.customers.del;
+    let open = -1;
+    client.customers.del = (async (...input: Parameters<typeof del>) => {
+      open = (await query<{ open: number }>("select count(*)::int as open from pg_stat_activity where application_name = 'factseam' and xact_start is not null and pid <> pg_backend_pid()"))[0]!.open;
+      return del.apply(client.customers, input);
+    }) as unknown as typeof del;
+    try {
+      await remove();
+    } finally {
+      client.customers.del = del;
+    }
+    expect(open).toBe(0);
+  });
+
+  test("waits its turn while a checkout page is being opened for the team", async () => {
+    await query("update app.subscriptions set busy_until = now() + interval '1 minute' where team_id = $1", [world.teamId]);
+    expect(await remove().catch((error: Error) => error.message)).toMatch(/is being changed at this moment/);
+    await query("update app.subscriptions set busy_until = now() - interval '1 second' where team_id = $1", [world.teamId]);
+    expect(await remove()).toEqual({ deleted: true });
+  });
+
+  test("a team that never had to do with the provider goes without asking it", async () => {
+    const { executeAsPerson } = await import("@/server/operations/core");
+    const fresh = await executeAsPerson(operations.createTeam, world.people.owner, { personName: "ERASED owner", teamName: "Never bought" });
+    const before = JSON.stringify(atProvider());
+    expect(await executeInTeam(operations.deleteTeam, world.people.owner, fresh.slug, { confirm: "Never bought" })).toEqual({ deleted: true });
+    expect(JSON.stringify(atProvider())).toBe(before);
+    expect(await query("select 1 from app.teams where slug = $1", [fresh.slug])).toHaveLength(0);
   });
 
   test.each(["", "yes", "leaving"])("needs the name of the team, not %j", async (confirm) => {

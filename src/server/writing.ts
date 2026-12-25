@@ -1,6 +1,6 @@
 /** What the worker does for one job. Safe to run twice: the second run finds the item already done and stops. */
 import "server-only";
-import { and, eq, inArray, ne, notExists, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, ne, notExists, sql } from "drizzle-orm";
 import { checkCopy, cleanCopy } from "@/core/gate/check";
 import { produce, produceRewrite, type Draft } from "@/core/writer/produce";
 import type { SecondReader, Writer } from "@/core/writer/types";
@@ -8,7 +8,7 @@ import { charge, giveBack } from "./credits";
 import { factsOf, hold, itsRules, objectionsTo, outcome, recheck, rulesFor, type Rules } from "./checking";
 import { withScope, type Tx } from "./db";
 import type { RecheckJob, WriteCopyJob } from "./queues";
-import { auditEvents, batches, drafts, items, products, rulesetVersions } from "./schema";
+import { auditEvents, batches, decisions, drafts, items, products, rulesetVersions } from "./schema";
 
 const UNFINISHED = ["queued", "generating"] as const;
 
@@ -135,18 +135,27 @@ async function rewritePart({ teamId, itemId }: WriteCopyJob, { path, version }: 
   return save(teamId, itemId, version, [byModel(result, writer)]);
 }
 
-/** The last retry failed. A new item is marked as failed and its credit given back; one that already had copy goes back to it. */
+/** The last retry failed. A new item is marked as failed and its credit given back; one that already had copy goes back to where it was. */
 export async function giveUp({ teamId, itemId }: WriteCopyJob, reason: string): Promise<void> {
   await withScope({ teamId }, async (tx) => {
     const [item] = await tx.select().from(items).where(and(eq(items.teamId, teamId), eq(items.id, itemId))).for("update");
     if (!item || !(UNFINISHED as readonly string[]).includes(item.status)) return;
-    let next: { status: "failed" | "ready" | "flagged"; findings: string[] } = { status: "failed", findings: [] };
+    let next: { status: "failed" | "ready" | "flagged" | "rejected"; findings: string[] } = { status: "failed", findings: [] };
     if (item.latestVersion === 0) await giveBack(tx, teamId, itemId);
     else {
       const work = await workFor(tx, teamId, itemId);
       const draft = await lastDraft(tx, teamId, itemId, item.latestVersion);
       const people = (await objectionsTo(tx, teamId, [itemId])).get(itemId);
       next = outcome(draft!.copy, hold(draft!, work!.product, rulesFor(work!.rules), people));
+      // A rewrite can also be asked for copy that was turned down. If nothing came of it, it is still turned down:
+      // what an item was before is kept nowhere but in the decisions, and the last one about this draft says so.
+      const [last] = await tx
+        .select({ action: decisions.action })
+        .from(decisions)
+        .where(and(eq(decisions.teamId, teamId), eq(decisions.itemId, itemId), eq(decisions.draftId, draft!.id)))
+        .orderBy(desc(decisions.createdAt))
+        .limit(1);
+      if (last?.action === "rejected") next = { ...next, status: "rejected" };
     }
     await tx.update(items).set({ ...next, error: reason, updatedAt: sql`now()` }).where(eq(items.id, itemId));
     await finishBatchIfDone(tx, item.batchId);

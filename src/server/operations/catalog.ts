@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, count, desc, eq, ilike, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, ilike, ne, notInArray, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import {
   checkMapping,
@@ -16,12 +16,15 @@ import { cleanText } from "@/core/gate/text";
 import { readiness } from "@/core/readiness";
 import { OperationError } from "../errors";
 import { factsOf, rulesFor } from "../checking";
+import { limitWithin } from "../limits";
 import { enqueueRecheck } from "../queue";
 import { imports, products } from "../schema";
 import { EDITOR, EVERYONE, gone, teamOperation, uuid } from "./core";
 import { currentRules } from "./rulesets";
 
 export const PAGE = 50;
+/** A file that was uploaded and never imported stays as text of up to 5 MB. So many of them are kept for a team, the newest. */
+export const UPLOADS_KEPT = 5;
 
 function readable<T>(work: () => T): T {
   try {
@@ -42,6 +45,7 @@ export const uploadFile = teamOperation({
   run: async ({ tx, team, userId, audit }, { filename, bytes }) => {
     const { text, encoding } = readable(() => decode(bytes));
     const table = readable(() => readTable(text));
+    await limitWithin(tx, "upload", team.id, 30, 3600, "This team has uploaded 30 files in the last hour. Wait a while before the next one.");
     const [created] = await tx
       .insert(imports)
       .values({
@@ -55,6 +59,13 @@ export const uploadFile = teamOperation({
         createdBy: userId,
       })
       .returning({ id: imports.id });
+    const newest = tx
+      .select({ id: imports.id })
+      .from(imports)
+      .where(and(eq(imports.teamId, team.id), eq(imports.status, "mapping")))
+      .orderBy(desc(imports.createdAt), desc(imports.id))
+      .limit(UPLOADS_KEPT);
+    await tx.delete(imports).where(and(eq(imports.teamId, team.id), eq(imports.status, "mapping"), ne(imports.id, created!.id), notInArray(imports.id, newest)));
     await audit("import.uploaded", created!.id, { filename, bytes: bytes.length });
     return { id: created!.id };
   },

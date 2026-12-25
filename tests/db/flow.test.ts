@@ -6,6 +6,7 @@ import { closeDatabase, withScope } from "@/server/db";
 import { OperationError } from "@/server/errors";
 import { limit } from "@/server/limits";
 import { operations } from "@/server/operations";
+import { UPLOADS_KEPT } from "@/server/operations/catalog";
 import { executeAsPerson, executeInTeam } from "@/server/operations/core";
 import { closeQueue } from "@/server/queue";
 import { items } from "@/server/schema";
@@ -46,6 +47,32 @@ describe("import", () => {
     const { id } = await upload(csvFor("RACE"));
     const both = await Promise.all([0, 1].map(() => code(executeInTeam(operations.commitImport, owner(), world.slug, { importId: id, mapping: MAPPING }))));
     expect(both.sort()).toEqual(["allowed", "conflict"]);
+  });
+
+  test("of the files that were uploaded and never imported, only the newest few are kept", async () => {
+    const team = await executeAsPerson(operations.createTeam, owner(), { personName: "FLOW owner", teamName: "Many uploads" });
+    const put = async (name: string) => (await executeInTeam(operations.uploadFile, owner(), team.slug, { filename: name, bytes: new Uint8Array(csvFor("KEPT")) })).id;
+    const first = await put("first.csv");
+    await executeInTeam(operations.commitImport, owner(), team.slug, { importId: first, mapping: MAPPING });
+    const ids: string[] = [];
+    for (let n = 0; n < UPLOADS_KEPT + 2; n++) ids.push(await put(`${n}.csv`));
+    const left = await admin(
+      async (client) => (await client.query<{ id: string; status: string }>("select i.id, i.status from app.imports i join app.teams t on t.id = i.team_id where t.slug = $1", [team.slug])).rows,
+    );
+    expect(left.filter((row) => row.status === "mapping").map((row) => row.id).sort()).toEqual(ids.slice(-UPLOADS_KEPT).sort());
+    // What was imported stays, and so does what another team has lying around.
+    expect(left.filter((row) => row.status === "done").map((row) => row.id)).toEqual([first]);
+    expect(await code(executeInTeam(operations.getImport, owner(), world.slug, { importId: world.openImportId }))).toBe("allowed");
+    expect(await code(executeInTeam(operations.getImport, owner(), team.slug, { importId: ids[0]! }))).toBe("not_found");
+    expect(await code(executeInTeam(operations.getImport, owner(), team.slug, { importId: ids.at(-1)! }))).toBe("allowed");
+  });
+
+  test("uploading has an end", async () => {
+    const team = await executeAsPerson(operations.createTeam, owner(), { personName: "FLOW owner", teamName: "Too many uploads" });
+    const put = () => executeInTeam(operations.uploadFile, owner(), team.slug, { filename: "a.csv", bytes: new Uint8Array(csvFor("END")) });
+    for (let n = 0; n < 30; n++) await put();
+    expect(await put().catch((error: Error) => error.message)).toMatch(/30 files in the last hour/);
+    expect(await code(upload(csvFor("FLOW")))).toBe("allowed");
   });
 
   test("a search term is a text to look for, not a pattern", async () => {

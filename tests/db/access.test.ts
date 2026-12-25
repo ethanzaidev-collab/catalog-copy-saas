@@ -3,10 +3,11 @@
  * everybody who should not. An operation without a case here fails the first test, so a new one cannot be forgotten.
  */
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { z } from "zod";
 import { closeDatabase } from "@/server/db";
 import { OperationError } from "@/server/errors";
 import { allOperations, operations } from "@/server/operations";
-import { executeAsOperator, executeAsPerson, executeInTeam, type Caller, type OperatorOperation, type PersonOperation, type TeamOperation } from "@/server/operations/core";
+import { EDITOR, executeAsOperator, executeAsPerson, executeInTeam, outside, teamOperation, type Caller, type OperatorOperation, type PersonOperation, type TeamOperation } from "@/server/operations/core";
 import { closeQueue } from "@/server/queue";
 import { ROLES } from "@/server/schema";
 import { TEAM_CASES } from "../support/cases";
@@ -144,6 +145,32 @@ describe.each(operatorOperations.map((operation) => [operation.name, operation] 
     for (const caller of [attacker.people.owner, removed]) expect(await refusal(executeAsOperator(operation, caller, input))).toBe("not_found");
     expect(await refusal(executeAsOperator(operation, await operator(), input))).toBe("allowed");
   });
+});
+
+test("an operation that comes back after it has called another service is asked again who is calling", async () => {
+  const caller = await person("comes back");
+  await join(attacker.slug, caller, "owner");
+  let meanwhile = async () => {};
+  const operation = teamOperation({
+    name: "test.comesBack",
+    roles: EDITOR,
+    input: z.strictObject({}),
+    run: async ({ role }) =>
+      outside(async (again) => {
+        await meanwhile();
+        return again(async (context) => `${role}, then ${context.role} in ${context.team.slug}`);
+      }),
+  });
+  const run = () => executeInTeam(operation, caller, attacker.slug, {}).catch((error: unknown) => (error instanceof OperationError ? error.code : `crash: ${String(error)}`));
+  const become = (role: string) => () => admin(async (client) => void (await client.query("update app.memberships set role = $2 where user_id = $1", [caller.userId, role])));
+  expect(await run()).toBe(`owner, then owner in ${attacker.slug}`);
+  meanwhile = become("editor");
+  expect(await run()).toBe(`owner, then editor in ${attacker.slug}`);
+  meanwhile = become("reviewer");
+  expect(await run()).toBe("forbidden");
+  await become("owner")();
+  meanwhile = () => leave(attacker.slug, caller);
+  expect(await run()).toBe("not_found");
 });
 
 test("the operator sees numbers of every team, and nothing from inside one", async () => {

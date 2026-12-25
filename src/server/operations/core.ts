@@ -46,8 +46,25 @@ export interface TeamOperation<Schema extends z.ZodType = z.ZodType, Output = un
   roles: readonly Role[];
   /** May also be called with a team's API key. */
   api?: true;
-  run(context: TeamContext, input: z.output<Schema>): Promise<Output>;
+  run(context: TeamContext, input: z.output<Schema>): Promise<Output | Outside<Output>>;
 }
+
+/**
+ * A transaction keeps one of the few database connections for as long as it lasts, so it must not wait for
+ * another service: a payment provider that answers slowly would otherwise bring every team's pages to a halt.
+ * An operation that has to call one ends its transaction first. Its run() gives back outside(...), and what is
+ * in there runs after the commit. To write down what came of the call it asks for `again`: a new transaction,
+ * in which the same three questions are answered once more, because time has passed.
+ */
+const LATER = Symbol("outside the transaction");
+export type Again = <T>(work: (context: TeamContext) => Promise<T>) => Promise<T>;
+export interface Outside<Output> {
+  [LATER]: (again: Again) => Promise<Output>;
+}
+export const outside = <Output>(work: (again: Again) => Promise<Output>): Outside<Output> => ({ [LATER]: work });
+/** What an operation gives back to whoever called it. */
+export type OutputOf<Op> = Op extends { run(...args: never[]): Promise<infer Output | Outside<infer Output>> } ? Output : never;
+const isOutside = <Output>(value: Output | Outside<Output>): value is Outside<Output> => typeof value === "object" && value !== null && LATER in value;
 /** For whoever runs the service. Holds no transaction: it reads through a database role of its own. */
 export interface OperatorOperation<Schema extends z.ZodType = z.ZodType, Output = unknown> extends Base<Schema> {
   scope: "operator";
@@ -112,29 +129,34 @@ export async function executeInTeam<Schema extends z.ZodType, Output>(
   input: z.input<Schema>,
 ): Promise<Output> {
   const userId = signedIn(caller);
-  return withScope({ userId }, async (tx) => {
-    const [found] = await tx
-      .select({
-        id: teams.id,
-        slug: teams.slug,
-        name: teams.name,
-        approveTogether: teams.approveTogether,
-        secondPerson: teams.secondPerson,
-        role: memberships.role,
-      })
-      .from(teams)
-      .innerJoin(memberships, eq(memberships.teamId, teams.id))
-      .where(and(eq(teams.slug, storable(String(teamSlug))), eq(memberships.userId, userId)));
-    // Same answer for "no such team" and "not your team", so names cannot be probed.
-    if (!found) throw new OperationError("not_found", "This page does not exist, or you do not have access to it.");
-    if (!operation.roles.includes(found.role)) {
-      throw new OperationError("forbidden", `Your role in ${found.name} is ${found.role}. Ask an owner if you need to do this.`);
-    }
-    await tx.execute(sql`select set_config('app.team_id', ${found.id}, true)`);
-    const { role, ...team } = found;
-    const context: TeamContext = { tx, userId, team, role, audit: recorder(tx, team.id, userId) };
-    return operation.run(context, parse(operation.input, input));
-  });
+  // The first time the team is found by the name in the address, after that by what was found then.
+  let teamId: string | undefined;
+  const inTeam: Again = (work) =>
+    withScope({ userId }, async (tx) => {
+      const [found] = await tx
+        .select({
+          id: teams.id,
+          slug: teams.slug,
+          name: teams.name,
+          approveTogether: teams.approveTogether,
+          secondPerson: teams.secondPerson,
+          role: memberships.role,
+        })
+        .from(teams)
+        .innerJoin(memberships, eq(memberships.teamId, teams.id))
+        .where(and(teamId === undefined ? eq(teams.slug, storable(String(teamSlug))) : eq(teams.id, teamId), eq(memberships.userId, userId)));
+      // Same answer for "no such team" and "not your team", so names cannot be probed.
+      if (!found) throw new OperationError("not_found", "This page does not exist, or you do not have access to it.");
+      if (!operation.roles.includes(found.role)) {
+        throw new OperationError("forbidden", `Your role in ${found.name} is ${found.role}. Ask an owner if you need to do this.`);
+      }
+      await tx.execute(sql`select set_config('app.team_id', ${found.id}, true)`);
+      teamId = found.id;
+      const { role, ...team } = found;
+      return work({ tx, userId, team, role, audit: recorder(tx, team.id, userId) });
+    });
+  const result = await inTeam((context) => operation.run(context, parse(operation.input, input)));
+  return isOutside(result) ? result[LATER](inTeam) : result;
 }
 
 export const keyHash = (key: string): string => createHash("sha256").update(key).digest("hex");
@@ -163,7 +185,10 @@ export async function executeWithKey<Schema extends z.ZodType, Output>(operation
     const [team] = await tx.select().from(teams).where(eq(teams.id, found.teamId));
     const actorId = `key:${found.id}`;
     const context: TeamContext = { tx, userId: actorId, team: team!, role: "reviewer", audit: recorder(tx, team!.id, actorId) };
-    return operation.run(context, parse(operation.input, input));
+    const result = await operation.run(context, parse(operation.input, input));
+    // Coming back for a second transaction means being asked again who one is, and a key was asked once.
+    if (isOutside(result)) throw new Error(`${operation.name} leaves its transaction, which a call with a key cannot`);
+    return result;
   });
 }
 

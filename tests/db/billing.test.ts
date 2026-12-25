@@ -1,5 +1,5 @@
 /** Money and credits: what the provider says, in every order it may say it, and what a batch does when the credits run out. */
-import { afterAll, beforeEach, describe, expect, test } from "vitest";
+import { afterAll, afterEach, beforeEach, describe, expect, test } from "vitest";
 import { PLANS } from "@/core/plans";
 import { receiveNotice, syncSubscription, syncTeam } from "@/server/billing";
 import { housekeeping } from "@/server/chores";
@@ -7,7 +7,8 @@ import { closeDatabase, withScope } from "@/server/db";
 import { charge } from "@/server/credits";
 import { OperationError } from "@/server/errors";
 import { operations } from "@/server/operations";
-import { executeInTeam } from "@/server/operations/core";
+import { BILLING } from "@/server/operations/billing";
+import { executeAsPerson, executeInTeam } from "@/server/operations/core";
 import { stripe } from "@/server/payments";
 import { closeQueue } from "@/server/queue";
 import { giveUp, writeItem } from "@/server/writing";
@@ -29,7 +30,7 @@ const usage = () => executeInTeam(operations.getUsage, owner(), world.slug, {});
 const choose = (plan: "free" | "studio" | "catalog") => executeInTeam(operations.choosePlan, owner(), world.slug, { plan });
 const code = (work: Promise<unknown>) => work.then(() => "allowed", (error: unknown) => (error instanceof OperationError ? error.code : `crash: ${String(error)}`));
 const row = async <Row extends object>(text: string, values: unknown[]) => (await admin(async (client) => (await client.query<Row>(text, values)).rows))[0];
-const billing = () => row<{ customer_id: string; subscription_id: string; checkout_id: string }>("select * from app.subscriptions where team_id = $1", [world.teamId]);
+const billing = () => row<{ customer_id: string; subscription_id: string; checkout_id: string | null; busy_until: Date | null }>("select * from app.subscriptions where team_id = $1", [world.teamId]);
 
 /** Hands every event over that the provider has sent since the last call, and does the work that follows. */
 async function hear(events = provider.sent.splice(0)): Promise<void> {
@@ -261,6 +262,158 @@ describe("buying and changing", () => {
     expect(next).not.toBe(old);
     expect(await syncSubscription(old)).toMatch(/older subscription/);
     expect((await usage()).plan.id).toBe("catalog");
+  });
+});
+
+describe("calls to the provider", () => {
+  const client = stripe();
+  type Call = (...input: unknown[]) => Promise<unknown>;
+  const restore: (() => void)[] = [];
+  /** Puts something else in the place of one call of the library until the test is over. */
+  function instead<Resource extends object>(resource: Resource, name: keyof Resource, make: (real: Call) => Call): void {
+    const real = resource[name];
+    resource[name] = make((real as Call).bind(resource)) as Resource[keyof Resource];
+    restore.push(() => (resource[name] = real));
+  }
+  afterEach(() => {
+    restore.splice(0).forEach((undo) => undo());
+    BILLING.patience = 45_000;
+  });
+  const openTransactions = async () =>
+    (await row<{ open: number }>("select count(*)::int as open from pg_stat_activity where application_name = 'factseam' and xact_start is not null and pid <> pg_backend_pid()", []))!.open;
+  const holdUntil = (when: string) => admin((db) => db.query(`update app.subscriptions set busy_until = ${when} where team_id = $1`, [world.teamId]));
+  type AtProvider = { customers: Record<string, { metadata: { team_id?: string } }>; sessions: Record<string, { status: string; customer: string }> };
+  const atProvider = () => (provider as unknown as { state: AtProvider }).state;
+  const openPages = async () => {
+    const customer = (await billing())!.customer_id;
+    return Object.values(atProvider().sessions).filter((session) => session.customer === customer && session.status === "open");
+  };
+  const wait = (milliseconds: number) => new Promise((resolve) => setTimeout(resolve, milliseconds));
+
+  test("no transaction is open while the provider is asked, whatever is asked", async () => {
+    const seen: Record<string, number> = {};
+    const watch = <Resource extends object>(label: string, resource: Resource, name: keyof Resource) =>
+      instead(resource, name, (real) => async (...input) => {
+        seen[label] = Math.max(seen[label] ?? 0, await openTransactions());
+        return real(...input);
+      });
+    watch("new customer", client.customers, "create");
+    watch("prices", client.prices, "list");
+    watch("new page", client.checkout.sessions, "create");
+    watch("page closed", client.checkout.sessions, "expire");
+    watch("cards and invoices", client.billingPortal.sessions, "create");
+    watch("customer forgotten", client.customers, "del");
+    // A team that has never bought anything: the one from buildWorld has a customer already.
+    const fresh = await executeAsPerson(operations.createTeam, owner(), { personName: "PAY owner", teamName: `PAY fresh ${crypto.randomUUID().slice(0, 8)}` });
+    const first = await executeInTeam(operations.choosePlan, owner(), fresh.slug, { plan: "studio" });
+    await executeInTeam(operations.choosePlan, owner(), fresh.slug, { plan: "catalog" });
+    await executeInTeam(operations.manageBilling, owner(), fresh.slug, {});
+    expect(first.checkout).toMatch(/^http/);
+    const name = (await row<{ name: string }>("select name from app.teams where slug = $1", [fresh.slug]))!.name;
+    await executeInTeam(operations.deleteTeam, owner(), fresh.slug, { confirm: name });
+    expect(seen).toEqual({ "new customer": 0, prices: 0, "new page": 0, "page closed": 0, "cards and invoices": 0, "customer forgotten": 0 });
+
+    // And with a subscription that runs: reading it and changing it.
+    await subscribe("studio");
+    const running: number[] = [];
+    for (const call of ["retrieve", "update"] as const) {
+      instead(client.subscriptions, call, (real) => async (...input) => {
+        running.push(await openTransactions());
+        return real(...input);
+      });
+    }
+    await choose("catalog");
+    expect(running.length).toBeGreaterThanOrEqual(2);
+    expect(Math.max(...running)).toBe(0);
+  });
+
+  test("two owners choosing at the same moment: one page is opened, and the other owner is told to wait", async () => {
+    let pages = 0;
+    instead(client.checkout.sessions, "create", (real) => async (...input) => {
+      pages++;
+      await wait(200);
+      return real(...input);
+    });
+    const said = (work: Promise<unknown>) => work.then(() => "allowed", (error: Error) => error.message);
+    const both = await Promise.all([said(choose("studio")), said(executeInTeam(operations.choosePlan, world.coOwner, world.slug, { plan: "catalog" }))]);
+    expect(both.sort()).toEqual(["The plan of this team is being changed at this moment. Try again in a minute or two.", "allowed"]);
+    // The one who was told to wait has not been to the provider at all.
+    expect(pages).toBe(1);
+    expect(await openPages()).toHaveLength(1);
+    // Once it is done, the next one may.
+    expect(await code(executeInTeam(operations.choosePlan, world.coOwner, world.slug, { plan: "catalog" }))).toBe("allowed");
+    expect(await openPages()).toHaveLength(1);
+  });
+
+  test("a change that was cut off keeps others out for a while, and not for good", async () => {
+    await holdUntil("now() + interval '1 minute'");
+    const before = await billing();
+    expect(await choose("catalog").catch((error: Error) => error.message)).toMatch(/is being changed at this moment/);
+    expect(await code(executeInTeam(operations.deleteTeam, owner(), world.slug, { confirm: world.name }))).toBe("conflict");
+    expect(await billing()).toEqual(before);
+    await holdUntil("now() - interval '1 second'");
+    expect(await code(choose("catalog"))).toBe("allowed");
+    expect((await billing())!.busy_until).toBeNull();
+  });
+
+  test("whoever took so long that somebody else has begun stores nothing, and the page they opened is closed", async () => {
+    let opened = "";
+    instead(client.checkout.sessions, "create", (real) => async (...input) => {
+      const session = (await real(...input)) as { id: string };
+      opened = session.id;
+      // Two minutes have passed, and another owner has started.
+      await holdUntil("now() + interval '5 minutes'");
+      return session;
+    });
+    const before = (await billing())!.checkout_id;
+    expect(await choose("catalog").catch((error: Error) => error.message)).toMatch(/somebody else has changed the plan in the meantime/);
+    expect(atProvider().sessions[opened]!.status).toBe("expired");
+    expect(await billing()).toMatchObject({ checkout_id: before });
+    // The other one's note is still there.
+    expect((await billing())!.busy_until).not.toBeNull();
+  });
+
+  test("a provider that does not answer: the customer is kept, nothing else, and the next try goes through", async () => {
+    const fresh = await executeAsPerson(operations.createTeam, owner(), { personName: "PAY owner", teamName: `PAY down ${crypto.randomUUID().slice(0, 8)}` });
+    const stored = () => row<{ team_id: string; customer_id: string | null; checkout_id: string | null; busy_until: Date | null }>("select s.* from app.subscriptions s join app.teams t on t.id = s.team_id where t.slug = $1", [fresh.slug]);
+    instead(client.checkout.sessions, "create", () => () => Promise.reject(new Error("no answer")));
+    expect(await code(executeInTeam(operations.choosePlan, owner(), fresh.slug, { plan: "studio" }))).toBe("conflict");
+    const after = (await stored())!;
+    expect(after).toMatchObject({ customer_id: expect.stringMatching(/^cus_/), checkout_id: null, busy_until: null });
+    restore.splice(0).forEach((undo) => undo());
+    const { checkout } = await executeInTeam(operations.choosePlan, owner(), fresh.slug, { plan: "studio" });
+    expect(checkout).toMatch(/^http/);
+    expect((await stored())!.customer_id).toBe(after.customer_id);
+    expect(Object.values(atProvider().customers).filter((customer) => customer.metadata.team_id === after.team_id)).toHaveLength(1);
+  });
+
+  test("a provider that takes too long is not waited for, and the note stays until the call must be over", async () => {
+    BILLING.patience = 100;
+    let asked = 0;
+    instead(client.checkout.sessions, "expire", (real) => async (...input) => {
+      asked++;
+      await wait(400);
+      return real(...input);
+    });
+    instead(client.checkout.sessions, "create", (real) => async (...input) => {
+      asked++;
+      return real(...input);
+    });
+    const started = Date.now();
+    expect(await code(choose("catalog"))).toBe("conflict");
+    expect(Date.now() - started).toBeLessThan(350);
+    expect((await billing())!.busy_until).not.toBeNull();
+    await wait(500);
+    // Nothing was begun after time was up.
+    expect(asked).toBe(1);
+    expect(await code(choose("catalog"))).toBe("conflict");
+  });
+
+  test("choosing plans has an end, for one person", async () => {
+    // buildWorld has chosen once for this owner.
+    for (let round = 0; round < 19; round++) expect(await code(choose(round % 2 ? "studio" : "catalog")), String(round)).toBe("allowed");
+    expect(await choose("studio").catch((error: Error) => error.message)).toMatch(/20 times in this hour/);
+    expect(await code(executeInTeam(operations.choosePlan, world.coOwner, world.slug, { plan: "studio" }))).toBe("allowed");
   });
 });
 

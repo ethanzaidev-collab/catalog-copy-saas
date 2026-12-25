@@ -41,7 +41,7 @@ A multi-tenant SaaS that writes product copy for online shops and checks every s
 
 ## How it works
 
-- **One way in.** Every read and write is an operation in a registry, and one function checks who is asking, whether they belong to the team and what their role allows, inside the transaction that does the work. Pages, buttons and API routes only translate. A test calls every operation as everybody who should be turned away; a new operation without such a case fails the build.
+- **One way in.** Every read and write is an operation in a registry, and one function checks who is asking, whether they belong to the team and what their role allows, inside the transaction that does the work. Pages, buttons and API routes only translate. An operation that has to call the payment provider ends its transaction first, so that a slow answer keeps no database connection, and is asked the same three things again when it comes back to write down the result. A test calls every operation as everybody who should be turned away; a new operation without such a case fails the build.
 - **PostgreSQL checks again.** Every team table has forced row security, and foreign keys carry the team id. If a query forgets its team condition, it still returns nothing of another team.
 - **Credits cannot be overspent.** The count and the allowance sit in one row with a check constraint, and each paid product has one row of its own, so a job that runs twice is charged once.
 - **A webhook is only a hint.** Its signature and age are checked, its id is stored once, and then the state is read back from the provider. Messages that come twice, late or in the wrong order lead to the same result.
@@ -61,7 +61,8 @@ What can go wrong in a product like this, and what stands in its way:
 | A team writes more than it paid for | Count and allowance sit in one row with a check constraint, so many workers at once cannot take more than there is | `tests/db/billing.test.ts` |
 | Real money moves | A live payment key anywhere in the environment stops the app from starting, and a message in live mode is refused even with a good signature | `tests/unit/env.test.ts`, `tests/db/billing.test.ts` |
 | An exported file runs as a formula in somebody's spreadsheet | In the CSV, every cell that could begin one gets an apostrophe in front. The Google file must reach Google unchanged, so it is not made while an id or a text in it begins that way | `tests/unit/csv.test.ts`, `tests/db/flow.test.ts`, `tests/db/hostile.test.ts` |
-| One team keeps the server busy for all the others | The check takes time that grows with the square of a text's length, and it runs where every team's pages are made. A part of more than 2,000 characters, or what goes beyond 12,000 in one copy, is refused as a whole instead of read; no channel takes text of that length. A row of the product tag is at most 500 characters. Loops over many products let other requests in between | `tests/unit/gate.test.ts`, `tests/unit/csv.test.ts` |
+| One team keeps the server busy for all the others | The check takes time that grows with the square of a text's length, and it runs where every team's pages are made. A part of more than 2,000 characters, or what goes beyond 12,000 in one copy, is refused as a whole instead of read; no channel takes text of that length. A row of the product tag is at most 500 characters. Loops over many products let other requests in between. No transaction is open while the payment provider is asked, and all calls for one change share 45 seconds. A team keeps the text of its five newest files that were uploaded and not imported | `tests/unit/gate.test.ts`, `tests/unit/csv.test.ts`, `tests/unit/patience.test.ts`, `tests/db/billing.test.ts`, `tests/db/flow.test.ts` |
+| Two owners buy at the same moment, or one deletes the team while the other buys | A change of a team's billing writes down that it is under way, for two minutes at most. A second one is refused until then, and whoever was overtaken stores nothing and closes the page they opened | `tests/db/billing.test.ts`, `tests/db/team-data.test.ts` |
 | Whoever runs the service reads the customers' products | The operator's page uses a database role with no right to products, copy or people | `tests/db/schema.test.ts` |
 
 ### The review
@@ -166,7 +167,7 @@ docker compose --profile contract up -d stripe-mock
 npm run test:contract   # our payment calls and the stand-in's answers against Stripe's API description
 ```
 
-On 25 December 2026: 1,086 unit and PostgreSQL tests pass and 23 are skipped on purpose (operations that take no id have no "another team's id" case to run), 14 payment contract tests, and 20 end-to-end tests. CI runs all of it on Node.js 22 and 24, and builds and starts the container image.
+On 25 December 2026: 1,104 unit and PostgreSQL tests pass and 23 are skipped on purpose (operations that take no id have no "another team's id" case to run), 14 payment contract tests, and 20 end-to-end tests. CI runs all of it on Node.js 22 and 24, and builds and starts the container image.
 
 The tests were themselves tested: for each part, lines were broken on purpose to see that a test fails. The last rounds were 31 changes to the check and the operations, of which 30 turned a test red and one changed nothing a user could see, and 52 to the ChatGPT plan tool, of which 49 turned a test red and the three that did not got tests of their own.
 
@@ -179,9 +180,9 @@ The tests were themselves tested: for each part, lines were broken on purpose to
 - The second reader does not answer the same way every time. In one take of the video it objected to a sentence, in the next it let the same sentence pass.
 - **No request has gone to Stripe.** The calls are held against [stripe-mock](https://github.com/stripe/stripe-mock), which knows Stripe's API description and no state. The stand-in knows no taxes, trials, coupons, partial amounts or invoices.
 - The shop is a stand-in on the same machine. There is no connection to a real shop system.
-- Deleting a team keeps the accounts of its members, because they may belong to other teams. There is no page yet to delete an account. The payment provider keeps its own records of past payments.
+- Deleting a team keeps the accounts of its members, because they may belong to other teams. There is no page yet to delete an account. The payment provider keeps its own records of past payments. A team that has ever opened a checkout page cannot be deleted while the payment provider does not answer: the payments are ended there first, and only then does the team go.
 - Every new team starts with free credits, and one person can create five teams a day. Nothing else stops somebody from collecting them.
-- Anybody can ask for a sign-in link to any address: five for one address in 15 minutes, 500 an hour in all. Whoever uses up the 500 keeps everybody else from signing in for the rest of that hour. The app cannot tell callers apart by network address, so a limit of that kind has to sit in front of it.
+- Anybody can ask for a sign-in link to any address: five for one address in 15 minutes, 500 an hour in all. Whoever uses up the 500 keeps everybody else from signing in for the rest of that hour. The app cannot tell callers apart by network address, so a limit of that kind has to sit in front of it. The same goes for requests with an invented API key: each costs one look into the database, and nothing counts them.
 - A batch page lists at most 5,000 products. A batch over the whole catalog of a team that imported several files can be larger. What comes after the first 5,000 is written, checked and exported like the rest, but the page does not list it.
 - The mail for an invitation can arrive twice if the worker stops between sending it and writing down that it was sent.
 - Copy is checked in English only.

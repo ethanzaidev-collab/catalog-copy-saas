@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { segmentsOf, withPart, type Copy, type Mark, type SegmentPath } from "@/core/types";
+import type { OutputOf } from "@/server/operations/core";
 import type { getItem } from "@/server/operations/review";
 import { batchTitle } from "@/ui/batch";
 import { Marked, Tag, type Lit } from "@/ui/copy";
@@ -14,7 +15,7 @@ import { approveItem, confirmFact, editItem, rejectItem, rewritePart, withdrawFa
 import { Editor } from "./editor";
 import { Timeline } from "./timeline";
 
-export type Item = Awaited<ReturnType<(typeof getItem)["run"]>>;
+export type Item = OutputOf<typeof getItem>;
 type Unbacked = Extract<Mark, { status: "unsupported" }>;
 type Outcome = { ok: boolean; message?: string };
 
