@@ -424,7 +424,7 @@ export class StandIn {
 const escape = (value: string) => value.replace(/[&<>"']/g, (mark) => `&#${mark.charCodeAt(0)};`);
 const html = (title: string, content: string) => `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${title}</title>
 <style>
-body{margin:0;background:#fff;color:#1d1d1b;font:17px/1.5 system-ui,sans-serif}
+body{margin:0;background:#fff;color:#1d1d1b;font:17px/1.5 "Helvetica Neue",Arial,sans-serif}
 .note{background:#ffe9a8;padding:.6rem 1.25rem;border-bottom:1px solid #d9bd62}
 main{max-width:32rem;margin:3rem auto;padding:0 1.25rem}
 h1{font-size:1.6rem;margin:0 0 1rem}

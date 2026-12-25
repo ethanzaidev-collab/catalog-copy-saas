@@ -1,43 +1,7 @@
-import { expect, test, type Browser, type BrowserContext } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { address, askForLink, createTeam, database, importFile, mailTo, signIn } from "./helpers";
-
-/** Every address of a team, read from the source tree: a new page or route is tested without anybody adding it here. */
-const teamPaths = readdirSync("src/app/t", { recursive: true, encoding: "utf8" })
-  .filter((file) => /(?:page\.tsx|route\.ts)$/.test(file))
-  .map((file) => `/t/${path.dirname(file).split(path.sep).join("/")}`);
-
-interface Mine {
-  context: BrowserContext;
-  ids: Record<string, string>;
-}
-
-async function setUp(browser: Browser): Promise<Mine> {
-  const context = await browser.newContext();
-  const page = await context.newPage();
-  await signIn(page, address("owner"));
-  const team = await createTeam(page, "Owner", "Secret Garden Tools");
-  const buffer = Buffer.from("SKU,Name,Category,Material\nS-1,Hidden Trowel,Garden,Steel\n");
-  const importId = await importFile(page, team, { name: "secret.csv", mimeType: "text/csv", buffer });
-  await page.getByRole("button", { name: "Import these products" }).click();
-  await page.getByRole("link", { name: "Start a batch for these products" }).click();
-  await page.getByRole("button", { name: "Write copy for 1 product" }).click();
-  await page.waitForURL(/\/batches\/[0-9a-f-]{36}$/);
-  const batchId = page.url().split("/").at(-1)!;
-  await page.getByRole("button", { name: "Approve the 1 that passed" }).click({ timeout: 15_000 });
-  await expect(page.getByRole("link", { name: "Export 1 approved as CSV" })).toBeVisible();
-  const itemId = (await page.getByRole("link", { name: "Hidden Trowel" }).getAttribute("href"))!.split("/").at(-1)!;
-  await page.goto(`/t/${team}/rules`);
-  const rulesetId = (await page.getByRole("link", { name: "Own storefront" }).getAttribute("href"))!.split("/").at(-1)!;
-  return { context, ids: { team, importId, batchId, itemId, rulesetId } };
-}
-
-const fill = (template: string, ids: Record<string, string>) =>
-  template.replace(/\[(\w+)\]/g, (_, name: string) => {
-    if (!ids[name]) throw new Error(`no value for [${name}] in ${template}`);
-    return ids[name];
-  });
+import { address, askForLink, createTeam, database, fill, mailTo, setUp, signIn, teamPaths } from "./helpers";
 
 test("another team's addresses give nothing away", async ({ browser }) => {
   const mine = await setUp(browser);

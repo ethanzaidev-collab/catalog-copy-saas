@@ -42,7 +42,7 @@ export default async function Readiness({ params, searchParams }: PageProps<"/t/
       ) : (
         <div className="grid gap-10 lg:grid-cols-[1fr_20rem]">
           <div className="overflow-x-auto bg-paper">
-            <table className="w-full border-collapse text-left">
+            <table className="stack w-full border-collapse text-left">
               <thead>
                 <tr className="border-b-2 border-ink">
                   <th className="px-4 py-2 font-semibold">Product</th>
@@ -55,11 +55,11 @@ export default async function Readiness({ params, searchParams }: PageProps<"/t/
                 {report.open.map((product) => (
                   <tr key={product.id} className="border-b border-line align-top">
                     <td className="px-4 py-2">{product.name}</td>
-                    <td className="px-4 py-2 whitespace-nowrap text-muted">{product.sku}</td>
+                    <td className="px-4 py-2 whitespace-nowrap text-muted max-sm:hidden">{product.sku}</td>
                     <td className="px-4 py-2 whitespace-nowrap">
                       {product.met} of {product.total}
                     </td>
-                    <td className="px-4 py-2">{product.missing.join("; ")}</td>
+                    <td className="stack-wide px-4 py-2 max-sm:text-muted">{product.missing.join("; ")}</td>
                   </tr>
                 ))}
               </tbody>

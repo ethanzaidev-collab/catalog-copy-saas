@@ -21,11 +21,12 @@ interface TagProps {
 
 export function Tag({ facts, used, lit, onPoint, notes = {} }: TagProps) {
   return (
-    <dl className="tag">
+    <dl className="tag" data-tag="">
       {facts.fields.map((field, index) => (
         <div
           key={field.id}
           className="tag-row"
+          data-row={field.id}
           data-used={used.has(field.id)}
           data-lit={lit === field.id}
           {...(onPoint ? { onPointerEnter: () => onPoint(field.id), onPointerLeave: () => onPoint(undefined) } : {})}
@@ -52,9 +53,11 @@ interface MarkedProps {
   path?: string;
   lit?: Lit;
   onPoint?: (lit: Lit) => void;
+  /** Set where threads run from the statements to a tag next to them. */
+  threaded?: boolean;
 }
 
-export function Marked({ text, marks, facts, path = "", lit, onPoint }: MarkedProps) {
+export function Marked({ text, marks, facts, path = "", lit, onPoint, threaded = false }: MarkedProps) {
   const pieces: React.ReactNode[] = [];
   let cursor = 0;
   for (const mark of marks) {
@@ -72,6 +75,7 @@ export function Marked({ text, marks, facts, path = "", lit, onPoint }: MarkedPr
           key={id}
           className="stitch"
           data-lit={lit?.field === mark.field}
+          {...(threaded ? { "data-thread": mark.field } : {})}
           {...(onPoint ? { onPointerEnter: () => onPoint({ field: mark.field }), onPointerLeave: () => onPoint({}) } : {})}
         >
           {shown}
@@ -81,7 +85,7 @@ export function Marked({ text, marks, facts, path = "", lit, onPoint }: MarkedPr
       );
     } else {
       pieces.push(
-        <span key={id} className="stitch stitch-broken" data-lit={lit?.mark === id}>
+        <span key={id} className="stitch stitch-broken" data-lit={lit?.mark === id} {...(threaded ? { "data-thread": "" } : {})}>
           {shown}
           <span className="sr-only">, not backed by the product data: {mark.message}</span>
         </span>,

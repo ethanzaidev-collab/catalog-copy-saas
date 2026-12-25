@@ -27,7 +27,7 @@ test("from sign-up to the exported file", async ({ page }) => {
 
   await page.getByRole("link", { name: "Batches" }).click();
   await page.getByRole("link", { name: "Start a batch" }).click();
-  await page.getByText("Marketplace listing").click();
+  await page.getByRole("radio", { name: /^Marketplace listing/ }).check();
   await page.getByRole("button", { name: "Write copy for 200 products" }).click();
   await page.waitForURL(/\/batches\/[0-9a-f-]{36}$/);
   const batch = page.url();

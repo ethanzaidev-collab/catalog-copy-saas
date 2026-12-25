@@ -137,6 +137,15 @@ export function readTable(text: string): Table {
   return { encoding: "", delimiter, headers };
 }
 
+/** The first value of each column that is not empty, so that a person can see what a column holds. */
+export function firstValues(text: string, delimiter: string, columns: number): string[] {
+  const { records } = readRows(text, delimiter);
+  return Array.from({ length: columns }, (_, column) => {
+    const cell = records.slice(1).find(({ cells }) => cleanText(cells[column] ?? "") !== "")?.cells[column] ?? "";
+    return [...cleanText(cell)].slice(0, 80).join("");
+  });
+}
+
 const SYNONYMS = {
   sku: ["sku", "item number", "item no", "article number", "product code", "product id", "code", "id"],
   name: ["product name", "name", "title", "product title", "product", "item name", "item"],

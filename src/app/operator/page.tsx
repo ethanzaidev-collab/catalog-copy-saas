@@ -29,7 +29,7 @@ export default async function Operator() {
   return (
     <>
       <header className="border-b border-line bg-paper">
-        <div className="mx-auto flex max-w-7xl items-center gap-8 px-6 py-2.5">
+        <div className="mx-auto flex max-w-page items-center gap-8 px-6 py-2.5">
           <Wordmark />
           <span className="font-medium">Operator</span>
           <Link href="/teams" className="link ml-auto">
@@ -37,7 +37,7 @@ export default async function Operator() {
           </Link>
         </div>
       </header>
-      <main className="mx-auto max-w-7xl px-6 py-8">
+      <main className="mx-auto max-w-page px-6 py-8">
         <PageHead title="How the service is doing" below="Teams, counts and errors. This page cannot see products, copy or people: its database role has no right to read them." />
 
         <section aria-labelledby="queues" className="mb-12">

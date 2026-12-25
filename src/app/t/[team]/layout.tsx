@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { env } from "@/server/env";
 import { operations } from "@/server/operations";
+import { ScrollToTop } from "@/ui/scroll";
 import { Wordmark } from "@/ui/shell";
 import { TeamNav } from "@/ui/team-nav";
 import { readOwn } from "@/web/call";
@@ -16,7 +17,7 @@ export default async function TeamLayout({ children, params }: LayoutProps<"/t/[
   return (
     <>
       <header className="border-b border-line bg-paper">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-4 gap-y-1 px-6 sm:gap-x-8 py-2.5">
+        <div className="mx-auto flex max-w-page flex-wrap items-center gap-x-4 gap-y-1 px-6 sm:gap-x-8 py-2.5">
           <Link href={`/t/${slug}`} className="no-underline">
             <Wordmark />
           </Link>
@@ -38,12 +39,14 @@ export default async function TeamLayout({ children, params }: LayoutProps<"/t/[
         </div>
       </header>
       {llm.provider === "offline" && (
-        <p className="bg-ink px-6 py-1.5 text-center text-sm text-paper">
-          Offline demo: a scripted stand-in writes the copy, because {llm.reason}. It slips in an unsupported claim now and then, so you can see
-          the check at work.
-        </p>
+        <div className="border-b border-line">
+          <p className="hint mx-auto max-w-page px-6 py-1.5">
+            <strong className="text-ink">Offline demo.</strong> A scripted stand-in writes the copy, because {llm.reason}.<span className="max-sm:hidden"> It slips in an unsupported claim now and then.</span>
+          </p>
+        </div>
       )}
-      <main className="mx-auto max-w-7xl px-6 py-8">{children}</main>
+      <ScrollToTop />
+      <main className="mx-auto max-w-page px-6 py-8">{children}</main>
     </>
   );
 }

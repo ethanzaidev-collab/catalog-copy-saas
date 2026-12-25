@@ -116,8 +116,8 @@ export function Deliver({ team, batchId, approved, delivered }: DeliverProps) {
   const left = approved - sent - waiting;
   const told = sent + failed + waiting > 0;
   return (
-    <section aria-label="Shop" className="mb-8 flex flex-wrap items-center justify-between gap-x-8 gap-y-2 bg-paper px-4 py-3">
-      <p role="status">
+    <section aria-label="Shop" className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 bg-paper px-4 py-3.5">
+      <p role="status" className="min-w-0 flex-1 basis-64">
         <strong>Test shop:</strong>{" "}
         {told ? `${sent.toLocaleString("en-US")} handed over${waiting > 0 ? `, ${waiting.toLocaleString("en-US")} on the way` : ""}${failed > 0 ? `, ${failed.toLocaleString("en-US")} refused or not reached` : ""}.` : "approved copy can be handed over to a shop on this machine."}
       </p>

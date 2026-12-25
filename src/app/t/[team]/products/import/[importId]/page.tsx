@@ -63,8 +63,8 @@ export default async function CheckImport({ params }: PageProps<"/t/[team]/produ
       {done ? (
         <div className="max-w-2xl">{file.report && <Findings report={file.report} done />}</div>
       ) : (
-        <div className="grid gap-10 lg:grid-cols-[1fr_24rem]">
-          <MappingForm team={team} importId={file.id} headers={file.headers} mapping={file.mapping} />
+        <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_24rem]">
+          <MappingForm team={team} importId={file.id} headers={file.headers} examples={file.examples} mapping={file.mapping} />
           <aside className="grid content-start gap-8">
             {file.report && <Findings report={file.report} done={false} />}
             {file.sample[0] && (

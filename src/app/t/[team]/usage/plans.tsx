@@ -50,7 +50,7 @@ export function Plans({ team, plans, current, ending, mayChange }: PlansProps) {
   };
   return (
     <>
-      <table className="w-full max-w-3xl border-collapse bg-paper text-left">
+      <table className="w-full border-collapse bg-paper text-left">
         <thead className="max-sm:sr-only">
           <tr className="border-b-2 border-ink">
             <th className="px-4 py-2 font-semibold">Plan</th>

@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import type { Counts } from "@/server/operations/batches";
 import type { BatchKind } from "@/server/schema";
+import { Strip } from "@/ui/strip";
 
 interface Progress {
   status: string;
@@ -11,7 +12,7 @@ interface Progress {
   counts: Counts;
 }
 
-/** Asks once a second while the batch is running, and reloads the list when it is done. */
+/** Asks once a second while the batch is running, brings the list up to date every few seconds, and once more at the end. */
 export function BatchProgress({ url, initial, kind }: { url: string; initial: Progress; kind: BatchKind }) {
   const router = useRouter();
   const [state, setState] = useState(initial);
@@ -21,6 +22,7 @@ export function BatchProgress({ url, initial, kind }: { url: string; initial: Pr
   useEffect(() => {
     if (!running) return;
     let stopped = false;
+    let ticks = 0;
     const timer = setInterval(async () => {
       try {
         const response = await fetch(url, { cache: "no-store" });
@@ -29,7 +31,8 @@ export function BatchProgress({ url, initial, kind }: { url: string; initial: Pr
         if (stopped) return;
         setLost(false);
         setState(next);
-        if (next.status !== "running") router.refresh();
+        ticks++;
+        if (next.status !== "running" || ticks % (next.total > 500 ? 10 : 3) === 0) router.refresh();
       } catch {
         if (!stopped) setLost(true);
       }
@@ -44,11 +47,11 @@ export function BatchProgress({ url, initial, kind }: { url: string; initial: Pr
   const open = state.counts.queued + state.counts.generating;
   const done = state.total - open;
   return (
-    <section aria-label="Progress" className="mb-8 max-w-2xl">
-      <p className="mb-2" role="status">
+    <section aria-label="Progress" className="mb-8">
+      <p className="mb-2 text-xl" role="status">
         {lost ? "The connection was lost. The work goes on in the background; trying again." : `${kind === "check" ? "Checked" : "Written and checked"}: ${done} of ${state.total}`}
       </p>
-      <progress value={done} max={state.total} aria-label="Products written" />
+      <Strip counts={state.counts} total={state.total} />
       <p className="hint mt-2">You can leave this page. The batch keeps going.</p>
     </section>
   );

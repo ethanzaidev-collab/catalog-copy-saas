@@ -71,7 +71,7 @@ export class Shop {
       .map(([sku, item]) => `<article><p class="sku">${escape(sku)}</p><h2>${escape(item.title)}</h2><ul>${item.bullets.map((bullet) => `<li>${escape(bullet)}</li>`).join("")}</ul><p>${escape(item.description)}</p></article>`)
       .join("");
     return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Local test shop</title><style>
-body{margin:0;background:#fff;color:#1d1d1b;font:16px/1.5 system-ui,sans-serif}.note{background:#ffe9a8;padding:.6rem 1.25rem;border-bottom:1px solid #d9bd62}
+body{margin:0;background:#fff;color:#1d1d1b;font:16px/1.5 "Helvetica Neue",Arial,sans-serif}.note{background:#ffe9a8;padding:.6rem 1.25rem;border-bottom:1px solid #d9bd62}
 main{max-width:60rem;margin:2rem auto;padding:0 1.25rem}h1{font-size:1.6rem}article{border-top:1px solid #d8d6cf;padding:1rem 0}h2{font-size:1.1rem;margin:0}.sku{color:#5d5c57;margin:0}ul{margin:.4rem 0;padding-left:1.2rem}
 </style><div class="note">Local test shop. It shows what Factseam handed over and belongs to no real shop.</div><main><h1>${rows.length} ${rows.length === 1 ? "product" : "products"}</h1>${list || "<p>Nothing has arrived yet.</p>"}</main></html>`;
   }

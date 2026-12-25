@@ -42,7 +42,7 @@ export function Timeline({ item, mayRestore, onRestore }: { item: Item; mayResto
               {earlier && (
                 <details className="mt-1">
                   <summary className="link w-fit">What changed</summary>
-                  <div className="mt-2 bg-paper px-4 py-3">
+                  <div className="mt-2 bg-table px-4 py-3">
                     <Changes before={asText(earlier.copy)} after={asText(version.copy)} />
                     {mayRestore && (
                       <p className="mt-3">

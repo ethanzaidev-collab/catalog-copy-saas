@@ -9,6 +9,7 @@ import { batchTitle } from "@/ui/batch";
 import { Marked, Tag, type Lit } from "@/ui/copy";
 import { PageHead, Problem } from "@/ui/shell";
 import { Status } from "@/ui/status";
+import { Threads } from "@/ui/threads";
 import { approveItem, confirmFact, editItem, rejectItem, rewritePart, withdrawFact } from "../../actions";
 import { Editor } from "./editor";
 import { Timeline } from "./timeline";
@@ -22,6 +23,8 @@ export function Review({ team, item }: { team: string; item: Item }) {
   const [lit, setLit] = useState<Lit>({});
   const [editing, setEditing] = useState(false);
   const [note, setNote] = useState("");
+  /** On a phone the field for a reason only comes when it is needed: the bar would hide half the page. */
+  const [asked, setAsked] = useState(false);
   const [problem, setProblem] = useState("");
   const [busy, start] = useTransition();
   const noteField = useRef<HTMLInputElement>(null);
@@ -62,7 +65,8 @@ export function Review({ team, item }: { team: string; item: Item }) {
     if (!draft || !mayApprove) return;
     if (needsReason && note.trim().length < 5) {
       setProblem("Fix the marked words, or write down why they are true.");
-      noteField.current?.focus();
+      setAsked(true);
+      requestAnimationFrame(() => noteField.current?.focus());
       return;
     }
     run(() => approveItem(team, item.id, draft.version, note), onward);
@@ -117,20 +121,20 @@ export function Review({ team, item }: { team: string; item: Item }) {
       actions={
         open
           ? {
-              rewrite: () => rewrite(path),
-              ...(path === "title" ? {} : { remove: () => replace(path, null) }),
-              ...(path === "title" && before && item.kind === "write" && before.copy.title.text && before.copy.title.text !== text
+            rewrite: () => rewrite(path),
+            ...(path === "title" ? {} : { remove: () => replace(path, null) }),
+            ...(path === "title" && before && item.kind === "write" && before.copy.title.text && before.copy.title.text !== text
                 ? { useOld: () => replace(path, before.copy.title.text) }
                 : {}),
-              fix: (mark) => replace(path, text.slice(0, mark.start) + mark.fix! + text.slice(mark.end)),
-              ...(item.mayChangeData ? { confirm: (fact) => confirmFact(team, item.productId, fact) } : {}),
-            }
+            fix: (mark) => replace(path, text.slice(0, mark.start) + mark.fix! + text.slice(mark.end)),
+            ...(item.mayChangeData ? { confirm: (fact) => confirmFact(team, item.productId, fact) } : {}),
+          }
           : undefined
       }
       onPoint={setLit}
       text={text}
     >
-      <Marked text={text} marks={marksAt.get(path) ?? []} facts={facts} path={path} lit={lit} onPoint={setLit} />
+      <Marked text={text} marks={marksAt.get(path) ?? []} facts={facts} path={path} lit={lit} onPoint={setLit} threaded />
     </Part>
   );
 
@@ -150,26 +154,26 @@ export function Review({ team, item }: { team: string; item: Item }) {
         <Status status={item.status} />
       </PageHead>
 
-      <div className={`grid gap-8 pb-28 lg:gap-10 ${before && !editing ? "lg:grid-cols-[20rem_1fr] xl:grid-cols-[20rem_1fr_19rem]" : "lg:grid-cols-[22rem_1fr]"}`}>
+      <Threads lit={JSON.stringify(lit)} className={`bench pb-28 ${before && !editing ? "bench-three" : ""}`}>
         <section aria-label="Product data" className="lg:sticky lg:top-6 lg:self-start">
           <Tag facts={facts} used={used} lit={lit.field} onPoint={(field) => setLit({ field })} notes={notes} />
         </section>
 
-        <section aria-label="Copy" className="min-w-0 max-w-[46rem]">
+        <section aria-label="Copy" data-sheet="" className="sheet min-w-0 px-5 py-6 sm:px-8 sm:py-7">
           {!draft ? (
             <p role="status">{item.error ?? "This copy is still being written."}</p>
           ) : editing ? (
             <Editor copy={draft.copy} channel={item.channel} busy={busy} onSave={save} onCancel={() => setEditing(false)} />
           ) : (
-            <div className="grid gap-6">
+            <div className="grid gap-5">
               {working && (
-                <p role="status" className="border-l-4 border-thread bg-paper px-4 py-2.5">
+                <p role="status" className="border-l-4 border-thread bg-thread-soft px-4 py-2.5">
                   One part is being written again. The rest stays as it is.
                 </p>
               )}
-              {item.error && open && <p className="border-l-4 border-ink bg-paper px-4 py-2.5">{item.error}</p>}
+              {item.error && open && <p className="border-l-4 border-ink bg-table px-4 py-2.5">{item.error}</p>}
               {limits.length > 0 && (
-                <section aria-label="Limits" className="border-l-4 border-missing bg-paper px-4 py-2.5">
+                <section aria-label="Limits" className="border-l-4 border-missing bg-missing-soft px-4 py-2.5">
                   <h3 className="font-semibold">This cannot be approved as it is</h3>
                   <ul>
                     {limits.map((limit) => (
@@ -179,7 +183,7 @@ export function Review({ team, item }: { team: string; item: Item }) {
                 </section>
               )}
               <h2 className="sr-only">{item.kind === "check" ? "Shop copy" : "New copy"}</h2>
-              {part("title", draft.copy.title.text, "text-[1.625rem] font-semibold leading-[1.45] [font-stretch:112%]")}
+              {part("title", draft.copy.title.text, "text-2xl font-semibold leading-[1.45] [font-stretch:112%]")}
               {draft.copy.bullets.length > 0 && (
                 <ul className="grid list-[square] gap-1 pl-5 marker:text-line">
                   {draft.copy.bullets.map((bullet, index) => (
@@ -194,11 +198,11 @@ export function Review({ team, item }: { team: string; item: Item }) {
         </section>
 
         {before && !editing && <Before item={item} before={before} />}
-      </div>
+      </Threads>
 
       {!editing && (
         <div className="fixed inset-x-0 bottom-0 border-t border-line bg-paper">
-          <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-3 px-6 py-3">
+          <div className="mx-auto flex max-w-page flex-wrap items-center gap-2 px-6 py-2.5 max-sm:[&_.button]:px-3 sm:gap-3">
             {open && draft && (
               <>
                 <button type="button" className="button button-main" onClick={approve} disabled={busy || !mayApprove}>
@@ -215,7 +219,7 @@ export function Review({ team, item }: { team: string; item: Item }) {
                 ) : (
                   needsReason &&
                   limits.length === 0 && (
-                    <div className="min-w-64 flex-1">
+                    <div className={`min-w-64 flex-1 max-sm:order-first max-sm:basis-full ${asked ? "" : "max-sm:hidden"}`}>
                       <label htmlFor="note" className="sr-only">
                         Why is it true?
                       </label>
@@ -235,7 +239,7 @@ export function Review({ team, item }: { team: string; item: Item }) {
             )}
             <div className="ml-auto flex gap-3">
               {item.previous && (
-                <Link className="button" href={`${base}/items/${item.previous}`}>
+                <Link className="button max-sm:hidden" href={`${base}/items/${item.previous}`}>
                   Previous <span className="key">K</span>
                 </Link>
               )}
@@ -281,18 +285,21 @@ function Part({ path, text, size, marks, busy, actions, onPoint, children }: Par
   const [confirming, setConfirming] = useState<Unbacked>();
   const wrong = marks.filter((mark): mark is Unbacked => mark.status === "unsupported");
   const what = path === "title" ? "title" : path.startsWith("bullets") ? "bullet" : "sentence";
+  // Where something is wrong, these are what to do next. Elsewhere they stay quiet.
+  const look = wrong.length > 0 ? "button button-small" : "link";
+  const rest = <span className={wrong.length > 0 ? "" : "sr-only"}> this {what}</span>;
   const buttons = actions && (
     <>
-      <button type="button" className="link" disabled={busy} onClick={actions.rewrite}>
-        Rewrite<span className="sr-only"> this {what}</span>
-      </button>
       {actions.remove && (
-        <button type="button" className="link" disabled={busy} onClick={actions.remove}>
-          Remove<span className="sr-only"> this {what}</span>
+        <button type="button" className={look} disabled={busy} onClick={actions.remove}>
+          <span>Remove{rest}</span>
         </button>
       )}
+      <button type="button" className={look} disabled={busy} onClick={actions.rewrite}>
+        <span>Rewrite{rest}</span>
+      </button>
       {actions.useOld && (
-        <button type="button" className="link" disabled={busy} onClick={actions.useOld}>
+        <button type="button" className={look} disabled={busy} onClick={actions.useOld}>
           Keep the shop’s title
         </button>
       )}
@@ -301,16 +308,20 @@ function Part({ path, text, size, marks, busy, actions, onPoint, children }: Par
   if (wrong.length === 0) {
     return (
       <div className="part" data-path={path}>
-        <p className={size}>{children}</p>
+        <p className={size} data-line="">
+          {children}
+        </p>
         {buttons && <div className="part-actions hint">{buttons}</div>}
       </div>
     );
   }
   return (
-    <div role="group" aria-label={`Needs a look: ${text}`} className="my-1">
-      <p className={size}>{children}</p>
-      <div className="mt-1 border-l-4 border-missing bg-paper">
-        <ul className="divide-y divide-line">
+    <div role="group" aria-label={`Needs a look: ${text}`} className="my-1.5">
+      <p className={size} data-line="">
+        {children}
+      </p>
+      <div className="mt-1.5 border-l-4 border-missing bg-missing-soft">
+        <ul className="divide-y divide-paper">
           {wrong.map((mark) => {
             const words = text.slice(mark.start, mark.end);
             return (
@@ -325,7 +336,7 @@ function Part({ path, text, size, marks, busy, actions, onPoint, children }: Par
                   <span className="block">{mark.message}</span>
                 </span>
                 {actions && mark.fix && (
-                  <button type="button" className="button" disabled={busy} onClick={() => actions.fix(mark)}>
+                  <button type="button" className="button button-main button-small" disabled={busy} onClick={() => actions.fix(mark)}>
                     Change to “{mark.fix}”
                   </button>
                 )}
@@ -339,7 +350,7 @@ function Part({ path, text, size, marks, busy, actions, onPoint, children }: Par
           })}
         </ul>
         {confirming && actions?.confirm && <Confirm words={text.slice(confirming.start, confirming.end)} confirm={actions.confirm} onCancel={() => setConfirming(undefined)} />}
-        {buttons && <div className="flex flex-wrap gap-x-4 border-t border-line px-4 py-2">{buttons}</div>}
+        {buttons && <div className="flex flex-wrap gap-2 border-t border-paper px-4 py-2.5">{buttons}</div>}
       </div>
     </div>
   );
@@ -359,7 +370,7 @@ function Confirm({ words, confirm, onCancel }: { words: string; confirm: NonNull
   );
   return (
     <form
-      className="grid gap-3 border-t border-line px-4 py-3 sm:grid-cols-2"
+      className="grid gap-3 border-t border-paper px-4 py-3 sm:grid-cols-2"
       onSubmit={(event) => {
         event.preventDefault();
         start(async () => {
@@ -398,7 +409,7 @@ function Before({ item, before }: { item: Item; before: NonNullable<Item["before
   const parts = segmentsOf(copy);
   const of = (group: string) => parts.filter(({ path }) => path.startsWith(group));
   return (
-    <section aria-label="Before" className="min-w-0 border-t-2 border-line pt-3 lg:col-start-2 xl:col-start-auto">
+    <section aria-label="Before" className="min-w-0 pt-1 lg:col-start-2 xl:col-start-auto">
       <h2 className="text-base">{item.kind === "check" ? "As it came in" : "Your shop today"}</h2>
       <p className="hint mb-4">
         {report.unsupported === 0

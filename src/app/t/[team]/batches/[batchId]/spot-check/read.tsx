@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { segmentsOf, type Copy, type ProductFacts, type Report } from "@/core/types";
 import { Marked, Tag, type Lit } from "@/ui/copy";
 import { Problem } from "@/ui/shell";
+import { Threads } from "@/ui/threads";
 import { answerSpotCheck, drawSpotChecks } from "../actions";
 
 export function Draw({ team, batchId, left, again }: { team: string; batchId: string; left: number; again: boolean }) {
@@ -75,7 +76,7 @@ export function ReadOne({ team, check, done, drawn }: { team: string; check: Che
         {done + 1} of {drawn}: <strong>{facts.name}</strong>
       </p>
       <progress value={done} max={drawn} aria-label="Texts read" className="mb-8 max-w-2xl" />
-      <div className="grid gap-8 lg:grid-cols-[22rem_1fr] lg:gap-12">
+      <Threads lit={JSON.stringify(lit)} className="bench">
         <section aria-label="Product data" className="lg:sticky lg:top-6 lg:self-start">
           <Tag facts={facts} used={used} lit={lit.field} onPoint={(field) => setLit({ field })} />
         </section>
@@ -88,12 +89,12 @@ export function ReadOne({ team, check, done, drawn }: { team: string; check: Che
             return (
               <fieldset key={group} className="mb-5">
                 <legend className="hint mb-1">{PARTS[group]}</legend>
-                <div className="divide-y divide-line bg-paper">
+                <div className="divide-y divide-line bg-paper" data-sheet="">
                   {own.map(({ path, segment }) => (
                     <label key={path} className="flex cursor-pointer gap-3 px-4 py-2.5 text-lg leading-[1.7] has-[:checked]:bg-missing-soft">
                       <input type="checkbox" checked={wrong === path} onChange={(event) => setWrong(event.target.checked ? path : undefined)} className="mt-2.5 self-start accent-missing" />
-                      <span>
-                        <Marked text={segment.text} marks={marks.get(path) ?? []} facts={facts} path={path} lit={lit} onPoint={setLit} />
+                      <span data-line="">
+                        <Marked text={segment.text} marks={marks.get(path) ?? []} facts={facts} path={path} lit={lit} onPoint={setLit} threaded />
                       </span>
                     </label>
                   ))}
@@ -130,7 +131,7 @@ export function ReadOne({ team, check, done, drawn }: { team: string; check: Che
             </form>
           )}
         </section>
-      </div>
+      </Threads>
     </>
   );
 }

@@ -19,9 +19,18 @@ export const listItems = teamOperation({
   input: z.strictObject({ batchId: uuid, status: z.enum(FILTERS).default("all") }),
   run: async ({ tx, team }, { batchId, status }) =>
     tx
-      .select({ id: items.id, position: items.position, status: items.status, findings: items.findings, sku: products.sku, name: products.name })
+      .select({
+        id: items.id,
+        position: items.position,
+        status: items.status,
+        findings: items.findings,
+        sku: products.sku,
+        name: products.name,
+        title: sql<string | null>`${drafts.copy} -> 'title' ->> 'text'`,
+      })
       .from(items)
       .innerJoin(products, eq(products.id, items.productId))
+      .leftJoin(drafts, and(eq(drafts.teamId, items.teamId), eq(drafts.itemId, items.id), eq(drafts.version, items.latestVersion)))
       .where(and(eq(items.teamId, team.id), eq(items.batchId, batchId), status === "all" ? undefined : eq(items.status, status)))
       .orderBy(asc(items.position))
       .limit(5000),

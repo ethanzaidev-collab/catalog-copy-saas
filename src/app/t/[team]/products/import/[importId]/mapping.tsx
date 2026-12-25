@@ -33,7 +33,7 @@ function usesFrom(mapping: Mapping, count: number): Use[] {
   });
 }
 
-export function MappingForm({ team, importId, headers, mapping }: { team: string; importId: string; headers: string[]; mapping: Mapping }) {
+export function MappingForm({ team, importId, headers, examples, mapping }: { team: string; importId: string; headers: string[]; examples: string[]; mapping: Mapping }) {
   const [uses, setUses] = useState(() => usesFrom(mapping, headers.length));
   const [problem, setProblem] = useState<string>();
   const [busy, start] = useTransition();
@@ -68,10 +68,11 @@ export function MappingForm({ team, importId, headers, mapping }: { team: string
       <p className="max-w-[70ch]">
         Rows on the tag are what copy may say. Shop copy is what your shop shows today: it can be checked against the tag, and it never counts as a fact.
       </p>
-      <table className="w-full border-collapse bg-paper text-left">
+      <table className="w-full table-fixed border-collapse bg-paper text-left">
         <thead>
           <tr className="border-b-2 border-ink">
             <th className="px-4 py-2 font-semibold">Column in your file</th>
+            <th className="px-4 py-2 font-semibold max-sm:hidden">First value in it</th>
             <th className="px-4 py-2 font-semibold">Use it as</th>
           </tr>
         </thead>
@@ -81,8 +82,9 @@ export function MappingForm({ team, importId, headers, mapping }: { team: string
               <td className="px-4 py-1.5">
                 <label htmlFor={`use-${index}`}>{header}</label>
               </td>
+              <td className="max-w-0 truncate px-4 py-1.5 text-muted max-sm:hidden">{examples[index]}</td>
               <td className="px-4 py-1.5">
-                <select id={`use-${index}`} className="field min-h-0 max-w-56 py-1" value={uses[index]} onChange={(event) => choose(index, event.target.value as Use)}>
+                <select id={`use-${index}`} className="field min-h-0 py-1" value={uses[index]} onChange={(event) => choose(index, event.target.value as Use)}>
                   {USES.map(([value, label]) => (
                     <option key={value} value={value}>
                       {label}

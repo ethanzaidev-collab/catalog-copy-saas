@@ -38,11 +38,11 @@ export default async function Products({ params, searchParams }: PageProps<"/t/[
   return (
     <>
       <PageHead title="Products" below={`${total.toLocaleString("en-US")} ${search ? "found" : "in the catalog"}`}>
-        <form className="flex gap-2">
+        <form className="flex gap-2 max-sm:w-full">
           <label className="sr-only" htmlFor="search">
             Search products
           </label>
-          <input className="field w-64" id="search" name="search" type="search" defaultValue={search} placeholder="Name, SKU or category" />
+          <input className="field sm:w-64" id="search" name="search" type="search" defaultValue={search} placeholder="Name, SKU or category" />
           <button className="button">Search</button>
         </form>
         <Link className="button" href={`/t/${team}/products/readiness`}>
@@ -58,7 +58,7 @@ export default async function Products({ params, searchParams }: PageProps<"/t/[
         <p>No product matches “{search}”.</p>
       ) : (
         <div className="overflow-x-auto bg-paper">
-          <table className="w-full border-collapse text-left">
+          <table className="stack w-full border-collapse text-left">
             <thead>
               <tr className="border-b-2 border-ink">
                 <th className="px-4 py-2 font-semibold">SKU</th>
@@ -70,10 +70,10 @@ export default async function Products({ params, searchParams }: PageProps<"/t/[
             <tbody>
               {rows.map((row) => (
                 <tr key={row.id} className="border-b border-line">
-                  <td className="px-4 py-2 whitespace-nowrap">{row.sku}</td>
-                  <td className="px-4 py-2">{row.name}</td>
+                  <td className="px-4 py-2 whitespace-nowrap max-sm:text-muted">{row.sku}</td>
+                  <td className="stack-first stack-wide px-4 py-2">{row.name}</td>
                   <td className="px-4 py-2 text-muted">{row.category}</td>
-                  <td className="px-4 py-2 text-right">{row.details}</td>
+                  <td className="px-4 py-2 text-right max-sm:hidden">{row.details}</td>
                 </tr>
               ))}
             </tbody>

@@ -22,7 +22,7 @@ export default async function RecordPage({ params, searchParams }: PageProps<"/t
         </a>
       </PageHead>
       <div className="overflow-x-auto bg-paper">
-        <table className="w-full border-collapse text-left">
+        <table className="stack w-full border-collapse text-left">
           <thead>
             <tr className="border-b-2 border-ink">
               <th className="px-4 py-2 font-semibold">When</th>
@@ -36,8 +36,8 @@ export default async function RecordPage({ params, searchParams }: PageProps<"/t
               return (
                 <tr key={row.id} className="border-b border-line align-top">
                   <td className="px-4 py-2 whitespace-nowrap text-muted"><When at={row.at} as="full" /></td>
-                  <td className="px-4 py-2 whitespace-nowrap">{row.by}</td>
-                  <td className="w-full px-4 py-2">
+                  <td className="px-4 py-2 whitespace-nowrap max-sm:text-muted">{row.by}</td>
+                  <td className="stack-first stack-wide w-full px-4 py-2">
                     {inWords(row.action, row.detail)}
                     {values.length > 0 && (
                       <dl className="mt-1 grid gap-0.5">

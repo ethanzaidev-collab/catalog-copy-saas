@@ -62,19 +62,21 @@ export function RulesForm({ back, name, rules, channels, save, archive }: Props)
     </div>
   );
   return (
-    <form action={submit} className="grid max-w-3xl gap-8">
-      <div className="grid gap-5 sm:grid-cols-2">
-        <div>
-          <label className="label" htmlFor="name">
+    <form action={submit} className="grid gap-8">
+      <div className="grid items-start gap-x-16 gap-y-8 xl:grid-cols-2">
+        <div className="grid gap-8">
+          <div className="grid gap-5 sm:grid-cols-2">
+            <div>
+              <label className="label" htmlFor="name">
             Name
-          </label>
-          <input className="field" id="name" name="name" defaultValue={name} required maxLength={60} />
-        </div>
-        <div>
-          <label className="label" htmlFor="channel">
+              </label>
+              <input className="field" id="name" name="name" defaultValue={name} required maxLength={60} />
+            </div>
+            <div>
+              <label className="label" htmlFor="channel">
             Channel
-          </label>
-          {channels.length > 1 ? (
+              </label>
+              {channels.length > 1 ? (
             <select className="field" id="channel" name="channel" value={channel.id} onChange={(event) => choose(event.target.value)}>
               {channels.map((item) => (
                 <option key={item.id} value={item.id}>
@@ -88,47 +90,51 @@ export function RulesForm({ back, name, rules, channels, save, archive }: Props)
               <p className="py-2">{channel.name}</p>
             </>
           )}
+            </div>
+          </div>
+          <fieldset>
+            <legend className="mb-1 text-lg font-semibold">Limits</legend>
+            <p className="mb-4 max-w-[65ch] text-muted">You can be stricter than the channel, not looser. Copy outside these limits cannot be approved, whatever the reason.</p>
+            <div className="grid gap-5 sm:grid-cols-3">
+              {limit("titleMax", "Title, characters", 10, channel.title.max, `The channel allows ${channel.title.max}`)}
+              {limit("descriptionMax", "Description, characters", 40, channel.description.max, `The channel allows ${channel.description.max}`)}
+              {limit("bulletLength", "One bullet, characters", 20, channel.bullets.maxLength, `The channel allows ${channel.bullets.maxLength}`)}
+              {limit("bulletsMin", "Fewest bullets", channel.bullets.min, channel.bullets.max, `The channel asks for ${channel.bullets.min}`)}
+              {limit("bulletsMax", "Most bullets", channel.bullets.min, channel.bullets.max, `The channel allows ${channel.bullets.max}`)}
+            </div>
+            {channel.bannedTerms.length > 0 && <p className="hint mt-4">Never allowed on this channel: {channel.bannedTerms.join(", ")}.</p>}
+          </fieldset>
         </div>
-      </div>
-      <fieldset>
-        <legend className="mb-1 text-lg font-semibold">Limits</legend>
-        <p className="mb-4 max-w-[65ch] text-muted">You can be stricter than the channel, not looser. Copy outside these limits cannot be approved, whatever the reason.</p>
-        <div className="grid gap-5 sm:grid-cols-3">
-          {limit("titleMax", "Title, characters", 10, channel.title.max, `The channel allows ${channel.title.max}`)}
-          {limit("descriptionMax", "Description, characters", 40, channel.description.max, `The channel allows ${channel.description.max}`)}
-          {limit("bulletLength", "One bullet, characters", 20, channel.bullets.maxLength, `The channel allows ${channel.bullets.maxLength}`)}
-          {limit("bulletsMin", "Fewest bullets", channel.bullets.min, channel.bullets.max, `The channel asks for ${channel.bullets.min}`)}
-          {limit("bulletsMax", "Most bullets", channel.bullets.min, channel.bullets.max, `The channel allows ${channel.bullets.max}`)}
-        </div>
-        {channel.bannedTerms.length > 0 && <p className="hint mt-4">Never allowed on this channel: {channel.bannedTerms.join(", ")}.</p>}
-      </fieldset>
-      <fieldset>
-        <legend className="mb-2 text-lg font-semibold">How should it sound?</legend>
-        <div className="grid gap-px bg-line sm:grid-cols-3">
-          {TONES.map((tone) => (
-            <label key={tone.value} className="flex cursor-pointer gap-3 bg-paper px-4 py-3 has-[:checked]:bg-thread-soft">
-              <input type="radio" name="tone" value={tone.value} defaultChecked={tone.value === rules.tone} className="mt-1.5 self-start accent-thread" />
-              <span>
-                <span className="font-semibold">{tone.name}</span>
-                <span className="hint block">{tone.example}</span>
-              </span>
-            </label>
-          ))}
-        </div>
-      </fieldset>
-      <div>
-        <label className="label" htmlFor="avoid">
+        <div className="grid gap-8">
+          <fieldset>
+            <legend className="mb-2 text-lg font-semibold">How should it sound?</legend>
+            <div className="grid gap-px bg-line sm:grid-cols-3">
+              {TONES.map((tone) => (
+                <label key={tone.value} className="flex cursor-pointer gap-3 bg-paper px-4 py-3 has-[:checked]:bg-thread-soft">
+                  <input type="radio" name="tone" value={tone.value} defaultChecked={tone.value === rules.tone} className="mt-1.5 self-start accent-thread" />
+                  <span>
+                    <span className="font-semibold">{tone.name}</span>
+                    <span className="hint block">{tone.example}</span>
+                  </span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          <div>
+            <label className="label" htmlFor="avoid">
           Words your brand never uses
-        </label>
-        <input className="field" id="avoid" name="avoid" defaultValue={rules.avoid.join(", ")} placeholder="journey, curated" />
-        <p className="hint mt-1">Separate them with commas. Copy that contains one of them does not pass.</p>
-      </div>
-      <div>
-        <label className="label" htmlFor="sample">
+            </label>
+            <input className="field" id="avoid" name="avoid" defaultValue={rules.avoid.join(", ")} placeholder="journey, curated" />
+            <p className="hint mt-1">Separate them with commas. Copy that contains one of them does not pass.</p>
+          </div>
+          <div>
+            <label className="label" htmlFor="sample">
           A few lines you like (optional)
-        </label>
-        <textarea className="field" id="sample" name="sample" rows={3} maxLength={2000} defaultValue={rules.sample} />
-        <p className="hint mt-1">Used as an example of style, never as a source of facts.</p>
+            </label>
+            <textarea className="field" id="sample" name="sample" rows={3} maxLength={2000} defaultValue={rules.sample} />
+            <p className="hint mt-1">Used as an example of style, never as a source of facts.</p>
+          </div>
+        </div>
       </div>
       <Problem>{state.problem ?? problem}</Problem>
       <div className="flex flex-wrap gap-3">

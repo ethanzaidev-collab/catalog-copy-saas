@@ -4,6 +4,7 @@ import { operations } from "@/server/operations";
 import { PageHead } from "@/ui/shell";
 import { batchTitle, spotInWords } from "@/ui/batch";
 import { Status, STATUS_NAMES } from "@/ui/status";
+import { Strip } from "@/ui/strip";
 import { read, readOwn } from "@/web/call";
 import { ApproveReady } from "./approve";
 import { Deliver, Failed, Pause, Paused } from "./controls";
@@ -14,11 +15,20 @@ export const metadata: Metadata = { title: "Batch" };
 const FILTERS = ["flagged", "ready", "approved", "rejected", "failed", "queued"] as const;
 type Filter = (typeof FILTERS)[number] | "all";
 
-function Findings({ list }: { list: string[] }) {
+/** The words that need a look, each with the broken thread it has in the copy itself. */
+function Findings({ list: all }: { list: string[] }) {
+  // Limits come as whole sentences. One about a word that is marked anyway would only say it twice.
+  const isSentence = (text: string) => text.endsWith(".");
+  const list = all.filter((text) => !isSentence(text) || !all.some((words) => !isSentence(words) && text.toLowerCase().startsWith(`“${words.toLowerCase()}”`)));
   const shown = list.slice(0, 2);
   return (
     <>
-      {shown.join("; ")}
+      {shown.map((text, index) => (
+        <span key={index}>
+          {index > 0 && " "}
+          {isSentence(text) ? text : <span className="stitch stitch-broken mr-2">{text}</span>}
+        </span>
+      ))}
       {list.length > shown.length && <span className="text-muted"> and {list.length - shown.length} more</span>}
     </>
   );
@@ -59,15 +69,17 @@ export default async function BatchPage({ params, searchParams }: PageProps<"/t/
         )}
       </PageHead>
       <BatchProgress key={batch.status} url={`${base}/progress`} initial={{ status: batch.status, total: batch.total, counts }} kind={batch.kind} />
+      {batch.status !== "running" && <Strip counts={counts} total={batch.total} className="mb-6" />}
       {batch.pauseReason && (
         <Paused team={team} batchId={batchId} reason={batch.pauseReason} waiting={counts.queued} creditsLeft={batch.creditsLeft} mayWrite={mayExport} />
       )}
       {mayExport && counts.failed > 0 && batch.status !== "running" && <Failed team={team} batchId={batchId} failed={counts.failed} />}
-      {mayExport && counts.approved > 0 && <Deliver team={team} batchId={batchId} approved={counts.approved} delivered={batch.delivered} />}
-      {batch.status !== "running" && (spot.drawn > 0 || spot.left > 0) && (
-        <section aria-label="Spot check" className="mb-8 flex flex-wrap items-center justify-between gap-x-8 gap-y-2 bg-paper px-4 py-3">
-          <p>
-            {spot.read > 0 ? (
+      <div className="mb-8 grid gap-px bg-line empty:hidden lg:grid-flow-col lg:auto-cols-fr">
+        {mayExport && counts.approved > 0 && <Deliver team={team} batchId={batchId} approved={counts.approved} delivered={batch.delivered} />}
+        {batch.status !== "running" && (spot.drawn > 0 || spot.left > 0) && (
+          <section aria-label="Spot check" className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 bg-paper px-4 py-3.5">
+            <p className="min-w-0 flex-1 basis-64">
+              {spot.read > 0 ? (
               <>
                 <strong>Spot check:</strong> {spotInWords(spot)}
               </>
@@ -76,12 +88,13 @@ export default async function BatchPage({ params, searchParams }: PageProps<"/t/
                 <strong>What does the check miss?</strong> Read a random sample of the copy that passed, and you will know.
               </>
             )}
-          </p>
-          <Link className="button" href={`${base}/spot-check`}>
-            {spot.next ? "Go on reading" : spot.read > 0 ? "See the spot check" : "Read a sample"}
-          </Link>
-        </section>
-      )}
+            </p>
+            <Link className="button" href={`${base}/spot-check`}>
+              {spot.next ? "Go on reading" : spot.read > 0 ? "See the spot check" : "Read a sample"}
+            </Link>
+          </section>
+        )}
+      </div>
       <nav aria-label="Show" className="mb-3 flex flex-wrap gap-x-6 gap-y-1">
         {tabs.map((tab) => (
           <Link
@@ -96,29 +109,32 @@ export default async function BatchPage({ params, searchParams }: PageProps<"/t/
       </nav>
       <div className="overflow-x-auto bg-paper">
         <table className="w-full border-collapse text-left">
-          <thead>
+          <thead className="max-sm:sr-only">
             <tr className="border-b-2 border-ink">
               <th className="w-16 px-4 py-2 text-right font-semibold">No.</th>
               <th className="px-4 py-2 font-semibold">Product</th>
               <th className="px-4 py-2 font-semibold">SKU</th>
+              <th className="px-4 py-2 font-semibold">Title, or what needs a look</th>
               <th className="px-4 py-2 font-semibold">Status</th>
-              <th className="px-4 py-2 font-semibold">What to look at</th>
             </tr>
           </thead>
           <tbody>
             {rows.map((row) => (
-              <tr key={row.id} className="border-b border-line">
-                <td className="px-4 py-2 text-right text-muted">{row.position}</td>
-                <td className="px-4 py-2">
+              // On a phone each product is a small block: name and status on one line, the copy under it.
+              <tr key={row.id} className="border-b border-line max-sm:grid max-sm:grid-cols-[1fr_auto] max-sm:gap-x-4 max-sm:gap-y-1 max-sm:px-4 max-sm:py-3">
+                <td className="px-4 py-2 text-right text-muted max-sm:hidden">{row.position}</td>
+                <td className="px-4 py-2 max-sm:p-0">
                   <Link className="link" href={`${base}/items/${row.id}`}>
                     {row.name}
                   </Link>
                 </td>
-                <td className="px-4 py-2 whitespace-nowrap text-muted">{row.sku}</td>
-                <td className="px-4 py-2">
+                <td className="px-4 py-2 whitespace-nowrap text-muted max-sm:hidden">{row.sku}</td>
+                <td className="px-4 py-2 max-sm:order-last max-sm:col-span-2 max-sm:p-0">
+                  {row.status === "flagged" && row.findings.length > 0 ? <Findings list={row.findings} /> : <span className="text-muted">{row.title}</span>}
+                </td>
+                <td className="px-4 py-2 max-sm:p-0">
                   <Status status={row.status} />
                 </td>
-                <td className="px-4 py-2">{row.status === "flagged" && <Findings list={row.findings} />}</td>
               </tr>
             ))}
           </tbody>
