@@ -70,6 +70,34 @@ test("another team's addresses give nothing away", async ({ browser }) => {
   }
 });
 
+test("no address breaks the server, whatever is put into it", async ({ browser }) => {
+  const mine = await setUp(browser);
+  const { request } = mine.context;
+  // Every parameter the source reads, so that a new one is tried as well.
+  const source = readdirSync("src/app", { recursive: true, encoding: "utf8" }).filter((file) => /(?:page\.tsx|route\.ts)$/.test(file)).map((file) => readFileSync(path.join("src/app", file), "utf8")).join("\n");
+  const names = new Set([...source.matchAll(/\{([^{}]*)\} = await searchParams/g)].flatMap((match) => match[1]!.split(",").map((part) => part.split(":")[0]!.trim())));
+  for (const [, name] of source.matchAll(/(?:query\.get\("|searchParams\.get\("|query\.)(\w+)/g)) if (name !== "get") names.add(name!);
+  expect([...names].sort()).toEqual(["before", "format", "import", "link", "page", "paid", "rules", "search", "show", "token"]);
+
+  const values = ["", "%00", "a%00b", "%ED%A0%80", "%", "'", "%25_%5C", "constructor", "__proto__", "-1", "1e9", "NaN", "99999999999999999999", "<script>alert(1)</script>", "a".repeat(4000), "x&NAME=y", "../../x"];
+  const own = fill("/t/[team]", mine.ids);
+  for (const template of [...teamPaths, "/sign-in", "/sign-in/confirm", "/teams", "/operator"]) {
+    const url = fill(template, mine.ids);
+    for (const value of values) {
+      const query = [...names].map((name) => `${name}=${value.replace("NAME", name)}`).join("&");
+      const answer = await request.get(`${url}?${query}`, { maxRedirects: 0 });
+      expect(answer.status(), `${template} with ${value.slice(0, 40)}`).toBeLessThan(500);
+      expect(await answer.text()).not.toContain("<script>alert(1)");
+    }
+  }
+  for (const template of teamPaths.filter((item) => /\[(?!team)/.test(item))) {
+    for (const value of ["%00", "constructor", "'", "%25", "a".repeat(2000), "..%2F..%2Fx", "00000000-0000-0000-0000-000000000000"]) {
+      const answer = await request.get(template.replace("/t/[team]", own).replace(/\[\w+\]/g, value), { maxRedirects: 0 });
+      expect([400, 404], `${template} for ${value.slice(0, 40)}`).toContain(answer.status());
+    }
+  }
+});
+
 test("a sign-in link works once, and only when the button is pressed", async ({ page, browser }) => {
   const email = address("once");
   const link = await askForLink(page, email);

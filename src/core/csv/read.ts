@@ -59,12 +59,18 @@ export interface ImportReport {
 }
 
 export function decode(bytes: Uint8Array): { text: string; encoding: string } {
+  const { text, encoding } = read(bytes);
+  // UTF-16 can hold both; PostgreSQL takes neither.
+  if (text.includes("\0")) throw new FileError("This is not a text file. Export the sheet as CSV and upload that.");
+  return { text: text.toWellFormed(), encoding };
+}
+
+function read(bytes: Uint8Array): { text: string; encoding: string } {
   if (bytes.length === 0) throw new FileError("The file is empty.");
   if (bytes.length > FILE_LIMITS.bytes) throw new FileError("The file is larger than 5 MB. Split it and import the parts one by one.");
   const buffer = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   if (buffer[0] === 0xff && buffer[1] === 0xfe) return { text: iconv.decode(buffer, "utf-16le"), encoding: "UTF-16" };
   if (buffer[0] === 0xfe && buffer[1] === 0xff) return { text: iconv.decode(buffer, "utf-16be"), encoding: "UTF-16" };
-  if (buffer.includes(0)) throw new FileError("This is not a text file. Export the sheet as CSV and upload that.");
   try {
     return { text: new TextDecoder("utf-8", { fatal: true }).decode(buffer), encoding: "UTF-8" };
   } catch {

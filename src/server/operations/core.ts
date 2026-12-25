@@ -76,8 +76,17 @@ export interface Caller {
   userId: string;
 }
 
+/** PostgreSQL stores neither a zero byte nor half a surrogate pair, so both are gone before anything looks at the input. */
+const storable = (text: string): string => text.replaceAll("\0", "").toWellFormed();
+function tidy(input: unknown): unknown {
+  if (typeof input === "string") return storable(input);
+  if (Array.isArray(input)) return input.map(tidy);
+  if (input === null || typeof input !== "object" || ArrayBuffer.isView(input)) return input;
+  return Object.fromEntries(Object.entries(input).map(([key, value]) => [storable(key), tidy(value)]));
+}
+
 function parse<Schema extends z.ZodType>(schema: Schema, input: unknown): z.output<Schema> {
-  const parsed = schema.safeParse(input);
+  const parsed = schema.safeParse(tidy(input));
   if (!parsed.success) throw new OperationError("invalid", parsed.error.issues[0]?.message ?? "This input is not valid.");
   return parsed.data;
 }
@@ -115,7 +124,7 @@ export async function executeInTeam<Schema extends z.ZodType, Output>(
       })
       .from(teams)
       .innerJoin(memberships, eq(memberships.teamId, teams.id))
-      .where(and(eq(teams.slug, String(teamSlug)), eq(memberships.userId, userId)));
+      .where(and(eq(teams.slug, storable(String(teamSlug))), eq(memberships.userId, userId)));
     // Same answer for "no such team" and "not your team", so names cannot be probed.
     if (!found) throw new OperationError("not_found", "This page does not exist, or you do not have access to it.");
     if (!operation.roles.includes(found.role)) {

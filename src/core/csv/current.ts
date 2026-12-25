@@ -4,7 +4,7 @@ import type { Copy, Segment } from "../types";
 
 export const COPY_LIMITS = { bullets: 20, sentences: 60 };
 
-const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", bull: "•", ndash: "–", mdash: "—", hellip: "…", times: "×", deg: "°" };
+const ENTITIES = new Map(Object.entries({ amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", bull: "•", ndash: "–", mdash: "—", hellip: "…", times: "×", deg: "°" }));
 
 /** Only for reading. What comes out is plain text, and it is shown as text. */
 export function plainText(html: string): string {
@@ -13,7 +13,7 @@ export function plainText(html: string): string {
     .replace(/<\/?(?:p|br|li|ul|ol|div|h[1-6]|tr|table)\b[^>]*>/gi, "\n")
     .replace(/<\/?[a-z][^>]*>/gi, "")
     .replace(/&(?:#(\d{1,6})|#x([0-9a-f]{1,5})|([a-z]{2,8}));/gi, (whole, decimal?: string, hex?: string, name?: string) => {
-      if (name) return ENTITIES[name.toLowerCase()] ?? whole;
+      if (name) return ENTITIES.get(name.toLowerCase()) ?? whole;
       const code = decimal ? Number(decimal) : Number.parseInt(hex!, 16);
       return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : "";
     });
