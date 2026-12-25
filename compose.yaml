@@ -1,0 +1,28 @@
+name: catalog-copy-saas
+
+services:
+  db:
+    image: postgres:17
+    container_name: catalog-copy-saas-db
+    environment:
+      POSTGRES_USER: postgres
+      # Local development only. The port is bound to this machine and nothing else.
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-local_dev_only}
+      POSTGRES_DB: factseam
+    ports:
+      - "127.0.0.1:8251:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d factseam"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  pgdata:
+    name: catalog-copy-saas-pgdata
+
+networks:
+  default:
+    name: catalog-copy-saas-net

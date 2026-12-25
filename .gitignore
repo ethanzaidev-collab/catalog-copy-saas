@@ -1,0 +1,21 @@
+# Local working files: never publish these
+AGENTS.md
+CLAUDE.md
+DEV_GUIDE.md
+STATUS.md
+.env
+.env.*
+!.env.example
+.venv/
+node_modules/
+__pycache__/
+*.pyc
+
+# Build output and local state
+.next/
+next-env.d.ts
+*.tsbuildinfo
+test-results/
+playwright-report/
+.data/
+.DS_Store
