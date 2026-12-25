@@ -4,6 +4,8 @@ const config: NextConfig = {
   // The container image copies only what the server needs; `next start` wants the normal output.
   ...(process.env.BUILD_STANDALONE === "1" ? { output: "standalone" as const } : {}),
   poweredByHeader: false,
+  // `next dev` would otherwise write into the AGENTS.md of whoever works on this folder.
+  agentRules: false,
   reactStrictMode: true,
   // The pg driver and the queue use Node.js features that do not survive bundling.
   serverExternalPackages: ["pg", "pg-boss", "nodemailer", "better-auth"],
