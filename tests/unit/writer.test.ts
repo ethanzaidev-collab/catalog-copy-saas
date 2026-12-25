@@ -19,7 +19,7 @@ beforeAll(() => {
 });
 
 test("the catalog is what its script builds", () => {
-  const hash = () => ["data/catalog.csv", "data/demo-catalog.csv"].map((file) => createHash("sha256").update(readFileSync(file)).digest("hex"));
+  const hash = () => ["data/catalog.csv", "data/demo-catalog.csv", "data/new-arrivals.csv"].map((file) => createHash("sha256").update(readFileSync(file)).digest("hex"));
   const before = hash();
   execFileSync(process.execPath, ["--import", "tsx", "scripts/build-catalog.ts"]);
   expect(hash()).toEqual(before);

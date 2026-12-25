@@ -4,6 +4,7 @@
  *
  *   data/catalog.csv        600 products in 10 categories
  *   data/demo-catalog.csv   200 of them plus 4 broken rows, the file used in the demo
+ *   data/new-arrivals.csv   12 of the rest, without any copy: what a shop adds in a week
  *
  * What makes the data hard on purpose: thin rows (little to write from), size families that differ in one
  * figure, imperial and metric mixed, "No" and "Not suitable for" values, spelling mistakes, and descriptions
@@ -321,12 +322,13 @@ const cell = (value: string) => (/[",\n]/.test(value) ? `"${value.replaceAll('"'
 
 function toCsv(list: Product[], extra: string[] = []): string {
   const labels = [...new Set(list.flatMap((product) => Object.keys(product.rows)))];
+  const hasCopy = list.some((product) => product.current.title);
   const lines = list.map((product) =>
-    [product.sku, product.name, product.category, product.description, product.current.title, product.current.bullets, product.current.description, ...labels.map((label) => product.rows[label] ?? "")].map(cell).join(","),
+    [product.sku, product.name, product.category, product.description, ...(hasCopy ? [product.current.title, product.current.bullets, product.current.description] : []), ...labels.map((label) => product.rows[label] ?? "")].map(cell).join(","),
   );
   // Broken rows go where a merchant would have them: somewhere in the middle.
   extra.forEach((line, index) => lines.splice(40 + index * 37, 0, line));
-  return `${["SKU", "Product name", "Category", "Description", "Current title", "Current bullets", "Current description", ...labels].map(cell).join(",")}\n${lines.join("\n")}\n`;
+  return `${["SKU", "Product name", "Category", "Description", ...(hasCopy ? ["Current title", "Current bullets", "Current description"] : []), ...labels].map(cell).join(",")}\n${lines.join("\n")}\n`;
 }
 
 mkdirSync("data", { recursive: true });
@@ -343,4 +345,8 @@ writeFileSync(
     `${spare[1]!.sku},${"Very long name ".repeat(25).trim()},Kitchen,The name is too long`,
   ]),
 );
-console.log(`${products.length} products, ${demo.length} in the demo file`);
+/** One of them has a note to an AI in its description. */
+const ARRIVALS = ["DRI-1036", "BAG-1086", "LIG-1150", "BED-1221", "KIT-1271", "KIT-1264", "STA-1329", "CAN-1384", "SKI-1449", "TOY-1513", "OUT-1573", "DRI-1028"];
+const arrivals = spare.filter((product) => ARRIVALS.includes(product.sku)).map((product) => ({ ...product, current: { title: "", bullets: "", description: "" } }));
+writeFileSync("data/new-arrivals.csv", toCsv(arrivals));
+console.log(`${products.length} products, ${demo.length} in the demo file, ${arrivals.length} new arrivals`);

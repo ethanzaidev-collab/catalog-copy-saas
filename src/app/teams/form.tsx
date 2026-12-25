@@ -13,14 +13,14 @@ export function CreateTeamForm({ name }: { name: string }) {
         <label className="label" htmlFor="personName">
           Your name
         </label>
-        <input className="field" id="personName" name="personName" defaultValue={name} autoComplete="name" maxLength={80} required />
+        <input className="field" id="personName" name="personName" defaultValue={name} autoComplete="name" spellCheck={false} maxLength={80} required />
         <p className="hint mt-1">Shown to your team next to what you approve and edit.</p>
       </div>
       <div>
         <label className="label" htmlFor="teamName">
           Team name
         </label>
-        <input className="field" id="teamName" name="teamName" autoComplete="organization" maxLength={80} required />
+        <input className="field" id="teamName" name="teamName" autoComplete="organization" spellCheck={false} maxLength={80} required />
       </div>
       <button className="button button-main" disabled={busy}>
         Create the team
@@ -43,7 +43,7 @@ export function Invitation({ id, team, role, name }: { id: string; team: string;
           <label className="label" htmlFor={`name-${id}`}>
             Your name
           </label>
-          <input className="field" id={`name-${id}`} name="personName" autoComplete="name" maxLength={80} />
+          <input className="field" id={`name-${id}`} name="personName" autoComplete="name" spellCheck={false} maxLength={80} />
           <p className="hint mt-1">Shown to the team next to what you approve and edit.</p>
         </div>
       )}
