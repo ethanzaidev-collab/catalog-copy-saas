@@ -1,8 +1,10 @@
+import { readdirSync, readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, test } from "vitest";
 import { checkCopy } from "@/core/gate/check";
 import { DEFAULT_VOICE } from "@/core/types";
-import { Marked, Tag } from "@/ui/copy";
+import { Changes, Marked, Tag } from "@/ui/copy";
+import { inWords, KNOWN_ACTIONS, valuesOf } from "@/ui/record";
 import { OPEN_CHANNEL, product, saying } from "../support/facts";
 
 const HOSTILE = ['<img src=x onerror="alert(1)">', "<script>alert(1)</script>", "[click](javascript:alert(1))", "**bold** <b>b</b>", "&lt;b&gt;"];
@@ -15,6 +17,8 @@ describe("hostile text is shown as text", () => {
       <>
         <Tag facts={facts} used={new Set()} />
         <Marked text={text} marks={marks} facts={facts} />
+        <Changes before="Before" after={text} />
+        <p>{inWords("copy.rejected", { sku: text, version: 1, note: text })}</p>
       </>,
     );
     expect(html).not.toMatch(/<(?:img|script|b|a|strong)[\s>]/);
@@ -45,5 +49,25 @@ describe("marked copy", () => {
   test("the difference is in the words too, not only in the colour", () => {
     expect(render("Waterproof.")).toContain("not backed by the product data");
     expect(render("Holds 300 ml.")).toContain("row 3, Capacity: 300 ml");
+  });
+});
+
+describe("the record", () => {
+  test("has a sentence for every action the server writes down, and for no other", () => {
+    const source = ["src/server/operations", "src/server"].flatMap((folder) =>
+      readdirSync(folder).filter((name) => name.endsWith(".ts")).map((name) => readFileSync(`${folder}/${name}`, "utf8")),
+    );
+    const written = source.flatMap((text) => [...text.matchAll(/(?:audit\(|actorId: [^}]*action: )"([a-z]+\.[A-Za-z]+)"/g)].map((match) => match[1]!));
+    expect([...new Set(written)].sort()).toEqual(KNOWN_ACTIONS.toSorted());
+    for (const action of KNOWN_ACTIONS) expect(inWords(action, {})).not.toMatch(/undefined|\[object/);
+  });
+
+  test("shows only the values that changed", () => {
+    const detail = { before: { title: { max: 70 }, bullets: { min: 3, max: 5 }, avoid: [] }, after: { title: { max: 55 }, bullets: { min: 3, max: 4 }, avoid: ["cheap", "new"] } };
+    expect(valuesOf(detail)).toEqual([
+      { name: "Title, characters", was: "70", is: "55" },
+      { name: "Most bullets", was: "5", is: "4" },
+      { name: "Words to avoid", was: "none", is: "cheap, new" },
+    ]);
   });
 });

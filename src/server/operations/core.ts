@@ -8,6 +8,7 @@
 import "server-only";
 import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
+import { cleanText } from "@/core/gate/text";
 import { withScope, type Tx } from "../db";
 import { OperationError } from "../errors";
 import { auditEvents, memberships, teams, type Role } from "../schema";
@@ -18,7 +19,7 @@ export interface PersonContext {
 }
 
 export interface TeamContext extends PersonContext {
-  team: { id: string; slug: string; name: string };
+  team: { id: string; slug: string; name: string; approveTogether: boolean; secondPerson: boolean };
   role: Role;
   /** Adds a line to the team's record, in the same transaction as the change it describes. */
   audit(action: string, target: string | null, detail?: Record<string, unknown>): Promise<void>;
@@ -88,7 +89,14 @@ export async function executeInTeam<Schema extends z.ZodType, Output>(
   const userId = signedIn(caller);
   return withScope({ userId }, async (tx) => {
     const [found] = await tx
-      .select({ id: teams.id, slug: teams.slug, name: teams.name, role: memberships.role })
+      .select({
+        id: teams.id,
+        slug: teams.slug,
+        name: teams.name,
+        approveTogether: teams.approveTogether,
+        secondPerson: teams.secondPerson,
+        role: memberships.role,
+      })
       .from(teams)
       .innerJoin(memberships, eq(memberships.teamId, teams.id))
       .where(and(eq(teams.slug, String(teamSlug)), eq(memberships.userId, userId)));
@@ -114,3 +122,10 @@ export async function executeInTeam<Schema extends z.ZodType, Output>(
 
 export const uuid = z.uuid("This link is not valid.");
 export const gone = () => new OperationError("not_found", "This does not exist any more, or you do not have access to it.");
+
+/** One line of text from a form, with the runs of spaces and the invisible characters taken out. */
+export const line = (what: string, max: number) =>
+  z
+    .string()
+    .transform(cleanText)
+    .pipe(z.string().min(1, `Enter ${what}.`).max(max, `Use at most ${max} characters for ${what}.`));

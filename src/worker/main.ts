@@ -1,11 +1,11 @@
 /** The background process: takes writing jobs from PostgreSQL and works through them. */
-import { PgBoss, type JobWithMetadata } from "pg-boss";
+import { PgBoss, type Job, type JobWithMetadata } from "pg-boss";
 import { offlineWriter } from "@/core/writer/offline";
 import type { Writer } from "@/core/writer/types";
 import { closeDatabase } from "@/server/db";
 import { ConfigError, env } from "@/server/env";
-import { QUEUE_SCHEMA, WRITE_COPY, type WriteCopyJob } from "@/server/queues";
-import { giveUp, writeItem } from "@/server/writing";
+import { QUEUE_SCHEMA, RECHECK_COPY, WRITE_COPY, type RecheckJob, type WriteCopyJob } from "@/server/queues";
+import { giveUp, recheckImport, writeItem } from "@/server/writing";
 
 const CONCURRENCY = 8;
 /** One team's large batch leaves room for the others. */
@@ -49,10 +49,13 @@ async function main(): Promise<void> {
         const { cause, message } = error as Error;
         console.error(`item ${job.data.itemId}, attempt ${job.retryCount + 1}:`, cause instanceof Error ? cause.message : message);
         if (job.retryCount < job.retryLimit) throw error;
-        await giveUp(job.data, "The copy could not be written after several attempts. Start a new batch to try again.");
+        await giveUp(job.data, "The copy could not be written after several attempts. Try again later.");
       }
     },
   );
+  await boss.work(RECHECK_COPY, { pollingIntervalSeconds: 2, notifyPollingIntervalSeconds: 5 }, async ([job]: Job<RecheckJob>[]) => {
+    if (job) await recheckImport(job.data);
+  });
   console.log(`worker ready, writing with: ${write.model}`);
 
   let stopping = false;

@@ -2,7 +2,8 @@
 import { parse } from "csv-parse/sync";
 import iconv from "iconv-lite";
 import { cleanText } from "../gate/text";
-import { lengthOf, type Field, type ProductFacts } from "../types";
+import { lengthOf, type Copy, type Field, type ProductFacts } from "../types";
+import { readCurrentCopy } from "./current";
 
 export const FILE_LIMITS = {
   bytes: 5_000_000,
@@ -12,6 +13,7 @@ export const FILE_LIMITS = {
   sku: 80,
   name: 300,
   label: 80,
+  bulletColumns: 20,
   /** Problems shown to the user. The counts are always complete. */
   problems: 200,
 };
@@ -32,6 +34,14 @@ export interface Mapping {
   description: number | null;
   /** Columns that become rows of the product tag. */
   attributes: number[];
+  /** The copy the shop shows today. It is what gets checked, so it is never a source of facts. */
+  currentTitle: number | null;
+  currentBullets: number[];
+  currentDescription: number | null;
+}
+
+export interface ImportedProduct extends ProductFacts {
+  currentCopy: Copy | null;
 }
 
 export interface RowProblem {
@@ -126,7 +136,10 @@ const SYNONYMS = {
   name: ["product name", "name", "title", "product title", "product", "item name", "item"],
   category: ["category", "product category", "product type", "type", "collection"],
   description: ["description", "product description", "long description", "details", "body", "notes"],
+  currentTitle: ["current title", "published title", "live title"],
+  currentDescription: ["current description", "published description", "live description"],
 };
+const BULLET = /^(?:current |published |live )?bullets?(?: points?)?(?: \d+)?$/;
 
 export function suggestMapping(headers: string[]): Mapping {
   const lower = headers.map((header) => header.toLowerCase().replace(/[_-]+/g, " ").trim());
@@ -145,29 +158,35 @@ export function suggestMapping(headers: string[]): Mapping {
   const name = find(SYNONYMS.name) ?? -1;
   const category = find(SYNONYMS.category);
   const description = find(SYNONYMS.description);
-  return { sku, name, category, description, attributes: headers.map((_, index) => index).filter((index) => !taken.has(index)) };
+  const currentTitle = find(SYNONYMS.currentTitle);
+  const currentDescription = find(SYNONYMS.currentDescription);
+  const currentBullets = lower.flatMap((header, index) => (BULLET.test(header) && !taken.has(index) ? [index] : [])).slice(0, FILE_LIMITS.bulletColumns);
+  currentBullets.forEach((index) => taken.add(index));
+  const attributes = headers.map((_, index) => index).filter((index) => !taken.has(index));
+  return { sku, name, category, description, attributes, currentTitle, currentBullets, currentDescription };
 }
 
 export function checkMapping(mapping: Mapping, headers: string[]): string | undefined {
   const exists = (index: number) => Number.isInteger(index) && index >= 0 && index < headers.length;
   if (!exists(mapping.sku)) return "Choose the column that holds the SKU.";
   if (!exists(mapping.name)) return "Choose the column that holds the product name.";
-  const single = [mapping.sku, mapping.name, mapping.category, mapping.description].filter((index) => index !== null);
-  const all = [...single, ...mapping.attributes];
+  const single = [mapping.sku, mapping.name, mapping.category, mapping.description, mapping.currentTitle, mapping.currentDescription].filter((index) => index !== null);
+  const all = [...single, ...mapping.attributes, ...mapping.currentBullets];
   if (!all.every(exists)) return "The file does not have one of the chosen columns.";
   if (new Set(all).size !== all.length) return "A column can only be used once.";
   return undefined;
 }
 
-export function readProducts(text: string, delimiter: string, headers: string[], mapping: Mapping): { products: ProductFacts[]; report: ImportReport } {
+export function readProducts(text: string, delimiter: string, headers: string[], mapping: Mapping): { products: ImportedProduct[]; report: ImportReport } {
   const { records, broken } = readRows(text, delimiter);
   const skipped = [...broken];
   const notes: RowProblem[] = [];
-  const products: ProductFacts[] = [];
+  const products: ImportedProduct[] = [];
   const firstSeen = new Map<string, number>();
 
   for (const { line, cells } of records.slice(1)) {
-    const cell = (index: number | null) => (index === null ? "" : cleanText(cells[index] ?? ""));
+    const raw = (index: number | null) => (index === null ? "" : (cells[index] ?? ""));
+    const cell = (index: number | null) => cleanText(raw(index));
     const skip = (message: string) => skipped.push({ line, message });
     if (cells.some((value) => lengthOf(value) > FILE_LIMITS.cell)) {
       skip(`A cell is longer than ${FILE_LIMITS.cell.toLocaleString("en-US")} characters.`);
@@ -210,7 +229,8 @@ export function readProducts(text: string, delimiter: string, headers: string[],
     const facts = fields.length - (category ? 2 : 1);
     add("Description", cell(mapping.description), "text");
     if (facts < 2) notes.push({ line, message: `${sku} has ${facts === 0 ? "no details" : "one detail"} besides its name. There is little to write from.` });
-    products.push({ sku, name, category, fields });
+    const currentCopy = readCurrentCopy({ title: raw(mapping.currentTitle), bullets: mapping.currentBullets.map(raw), description: raw(mapping.currentDescription) });
+    products.push({ sku, name, category, fields, currentCopy });
   }
 
   skipped.sort((a, b) => a.line - b.line);

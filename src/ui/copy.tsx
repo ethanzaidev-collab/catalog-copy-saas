@@ -2,6 +2,7 @@
  * The tag and the stitched copy. Text from files and models is only ever rendered as text:
  * nothing in this project uses dangerouslySetInnerHTML or a Markdown renderer (tests/unit/boundaries.test.ts).
  */
+import { compare } from "@/core/diff";
 import type { Mark, ProductFacts } from "@/core/types";
 
 export interface Lit {
@@ -14,9 +15,11 @@ interface TagProps {
   used: Set<string>;
   lit?: string | undefined;
   onPoint?: (field: string | undefined) => void;
+  /** Shown under the value of a row, for example who confirmed it. */
+  notes?: Record<string, React.ReactNode>;
 }
 
-export function Tag({ facts, used, lit, onPoint }: TagProps) {
+export function Tag({ facts, used, lit, onPoint, notes = {} }: TagProps) {
   return (
     <dl className="tag">
       {facts.fields.map((field, index) => (
@@ -31,7 +34,10 @@ export function Tag({ facts, used, lit, onPoint }: TagProps) {
             {index + 1}
           </span>
           <dt>{field.label}</dt>
-          <dd>{field.value}</dd>
+          <dd>
+            {field.value}
+            {notes[field.id] && <span className="hint block">{notes[field.id]}</span>}
+          </dd>
         </div>
       ))}
     </dl>
@@ -85,4 +91,25 @@ export function Marked({ text, marks, facts, path = "", lit, onPoint }: MarkedPr
   }
   pieces.push(text.slice(cursor));
   return <>{pieces}</>;
+}
+
+/** What an edit changed: words taken out are struck through, new ones underlined. */
+export function Changes({ before, after }: { before: string; after: string }) {
+  return (
+    <p className="whitespace-pre-line">
+      {compare(before, after).map((piece, index) =>
+        piece.kind === "added" ? (
+          <ins key={index} className="bg-thread-soft decoration-thread">
+            {piece.text}
+          </ins>
+        ) : piece.kind === "removed" ? (
+          <del key={index} className="bg-missing-soft text-missing">
+            {piece.text}
+          </del>
+        ) : (
+          piece.text
+        ),
+      )}
+    </p>
+  );
 }

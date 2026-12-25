@@ -4,6 +4,10 @@
  *
  * The default is "no". A word that is neither in the data nor on the reviewed list of words that state
  * nothing is marked, and marked copy cannot pass without a person.
+ *
+ * Harmless words can still add up to a promise ("It will last for a long time"), so a second pass reads
+ * whole clauses: a phrase that promises something, a verb that says what the product does, and a word like
+ * "any" or "never" all need a row of the product data behind them.
  */
 import {
   descriptionText,
@@ -14,6 +18,7 @@ import {
   type Field,
   type LimitProblem,
   type Mark,
+  type Objection,
   type ProductFacts,
   type Report,
   type RuleId,
@@ -21,6 +26,7 @@ import {
   type Voice,
 } from "../types";
 import { quantities, sameQuantity, type Quantity } from "./measure";
+import { ABSOLUTES, HARMLESS, MEASURABLE, NOUN_BEFORE, OPEN_VERBS, PROMISES, STATING_PARTICIPLES, STATING_VERBS } from "./promises";
 import {
   claimRules,
   COUNT_NOUNS,
@@ -31,7 +37,7 @@ import {
   neutralWords,
   type ClaimRule,
 } from "./rules";
-import { cleanText, negated, sameWord, stems, valueKind, words, type Word } from "./text";
+import { cleanText, findTerm, negated, sameWord, stems, valueKind, words, type Word } from "./text";
 
 interface SourceRow {
   field: Field;
@@ -93,6 +99,8 @@ function readRow(field: Field, facts: ProductFacts): SourceRow {
   };
 }
 
+const matchCase = (text: string, like: string) => (/^\p{Lu}/u.test(like) ? text[0]!.toUpperCase() : text[0]!.toLowerCase()) + text.slice(1);
+
 const squash = (text: string) => text.toLowerCase().normalize("NFKC").replace(/[^\p{L}\p{N}]+/gu, "");
 
 class SegmentCheck {
@@ -122,9 +130,9 @@ class SegmentCheck {
     this.marks.push({ start, end, status: "supported", field: row.field.id });
   }
 
-  private refuse(start: number, end: number, rule: RuleId, message: string): void {
+  private refuse(start: number, end: number, rule: RuleId, message: string, fix?: string): void {
     this.taken.push({ start, end });
-    this.marks.push({ start, end, status: "unsupported", rule, message });
+    this.marks.push({ start, end, status: "unsupported", rule, message, ...(fix ? { fix } : {}) });
   }
 
   private rowNumber(row: SourceRow): number {
@@ -144,9 +152,11 @@ class SegmentCheck {
     this.checkLinks();
     this.checkBannedTerms();
     this.checkClaims();
+    this.checkPromises();
     this.checkParts();
     this.checkQuantities();
     this.checkWords();
+    this.checkClauses();
     return this.joined(this.marks.sort((a, b) => a.start - b.start || a.end - b.end));
   }
 
@@ -189,12 +199,7 @@ class SegmentCheck {
 
   private checkBannedTerms(): void {
     for (const term of this.banned) {
-      const wanted = words(term);
-      if (wanted.length === 0) continue;
-      for (let i = 0; i + wanted.length <= this.list.length; i++) {
-        if (!wanted.every((word, offset) => sameWord(word.norm, this.list[i + offset]!.norm))) continue;
-        const start = this.list[i]!.start;
-        const end = this.list[i + wanted.length - 1]!.end;
+      for (const { start, end } of findTerm(this.list, term)) {
         if (this.free(start, end)) this.refuse(start, end, "banned-term", `“${term}” is not allowed here.`);
       }
     }
@@ -242,12 +247,91 @@ class SegmentCheck {
 
         if (backing) this.support(start, end, backing);
         else if (denial && denial.field.kind === "structured")
-          this.refuse(start, end, "contradiction", `Row ${this.rowNumber(denial)} says “${denial.field.label}: ${denial.field.value}”.`);
-        else if (rule.backedBy?.length === 0)
-          this.refuse(start, end, "risk-claim", `Claims about ${rule.label} are never allowed in generated copy.`);
-        else this.refuse(start, end, "risk-claim", `No row of the product data backs this claim about ${rule.label}.`);
+          this.refuse(start, end, "contradiction", `Row ${this.rowNumber(denial)} says “${denial.field.label}: ${denial.field.value}”.`, this.denied(start, end));
+        else if (rule.backedBy?.length === 0) {
+          this.refuse(start, end, "risk-claim", `Claims about ${rule.label} are never allowed in product copy.`);
+          Object.assign(this.marks.at(-1)!, { never: true });
+        } else {
+          const named = rule.backedByValueOf && structured.find((row) => rule.backedByValueOf!.some((name) => row.field.label.toLowerCase().includes(name)) && row.asserts !== "");
+          const fix = named ? `${/^.* in /i.exec(match[0])?.[0] ?? ""}${named.field.value}` : undefined;
+          this.refuse(start, end, "risk-claim", `No row of the product data backs this claim about ${rule.label}.`, fix);
+        }
       }
     }
+  }
+
+  /** "Dishwasher safe." can become "Not dishwasher safe.", but only when that is all the sentence says. */
+  private denied(start: number, end: number): string | undefined {
+    const { text } = this.segment;
+    const shown = text.slice(start, end);
+    return /^\W*$/.test(text.slice(0, start) + text.slice(end)) ? `Not ${shown[0]!.toLowerCase()}${shown.slice(1)}` : undefined;
+  }
+
+  /** Phrases that promise something although each word is harmless. They need a row that says the same. */
+  private checkPromises(): void {
+    const { text } = this.segment;
+    const harmless = [...text.matchAll(HARMLESS)].map((match) => ({ start: match.index, end: match.index + match[0].length }));
+    for (const rule of PROMISES) {
+      for (const match of text.matchAll(rule.say)) {
+        const start = match.index;
+        const end = start + match[0].length;
+        if (!this.free(start, end) || harmless.some((span) => start < span.end && end > span.start)) continue;
+        const phrase = squash(match[0]);
+        const backing = this.preferred(this.rows).find((row) => squash(row.asserts).includes(phrase));
+        if (backing) this.support(start, end, backing);
+        else this.refuse(start, end, "promise", `This is a promise about ${rule.label}. No row of the product data makes it.`);
+      }
+    }
+  }
+
+  /**
+   * Reads each clause for a statement that no word gave away: "Works in every home", "Packed one by one".
+   * A clause is let off when one of its words is tied to a row other than the name and the category.
+   */
+  private checkClauses(): void {
+    const { text } = this.segment;
+    const clauses: number[][] = [[]];
+    this.list.forEach((word, index) => {
+      if (index > 0 && /[.;:,!?–—()]/.test(text.slice(this.list[index - 1]!.end, word.start))) clauses.push([]);
+      clauses.at(-1)!.push(index);
+    });
+    const harmless = [...text.matchAll(HARMLESS)].map((match) => ({ start: match.index, end: match.index + match[0].length }));
+    const isHarmless = (word: Word) => harmless.some((span) => word.start >= span.start && word.end <= span.end);
+    const specific = new Map(this.rows.map((row) => [row.field.id, row.rank === 3 || row.rank === 0]));
+
+    for (const clause of clauses) {
+      if (clause.length === 0) continue;
+      const from = this.list[clause[0]!]!.start;
+      const to = this.list[clause.at(-1)!]!.end;
+      const inClause = this.marks.filter((mark) => mark.start < to && mark.end > from);
+      // Nothing to add where a mark already sends the clause to a person.
+      if (inClause.some((mark) => mark.status === "unsupported" || specific.get(mark.field))) continue;
+
+      const at = clause.find((index, position) => {
+        const word = this.list[index]!;
+        if (!this.free(word.start, word.end) || isHarmless(word)) return false;
+        return ABSOLUTES.has(word.norm) || this.negatedWords[index]! || this.states(clause, position);
+      });
+      if (at === undefined) continue;
+      // Up to the end of the clause, or to the next thing that already has a mark.
+      const start = this.list[at]!.start;
+      const next = Math.min(...this.taken.filter((span) => span.start > start).map((span) => span.start), to);
+      const last = this.list.findLast((word) => word.start >= start && word.end <= next)!;
+      this.refuse(start, last.end, "promise", "This says something about the product that no row of the product data says.");
+    }
+  }
+
+  /** Is the word at this position a verb with the product as the one who does it, or to whom it was done? */
+  private states(clause: number[], position: number): boolean {
+    const word = this.list[clause[position]!]!;
+    const before = position > 0 ? this.list[clause[position - 1]!]!.norm : undefined;
+    if (STATING_VERBS.has(word.norm)) return before === undefined || !NOUN_BEFORE.has(before) || /^(?:that|this)$/.test(before);
+    if (STATING_PARTICIPLES.has(word.norm)) return before === undefined || /^(?:is|are|was|were|been|and|carefully|specially)$/.test(before);
+    if (MEASURABLE.has(word.norm)) return clause.slice(Math.max(0, position - 3), position).some((index) => /^(?:is|are|was)$/.test(this.list[index]!.norm));
+    // "You can put it", "it will take": able to, bound to.
+    const subject = clause.slice(0, position).map((index) => this.list[index]!.norm);
+    const able = subject.some((norm) => /^(?:can|will|would|could|may|must|you'll|it'll|won't|can't)$/.test(norm));
+    return able && this.neutral.has(word.norm) && !FUNCTION_WORDS.has(word.norm) && !OPEN_VERBS.has(word.norm);
   }
 
   private wordsIn(start: number, end: number): Word[] {
@@ -277,7 +361,11 @@ class SegmentCheck {
         const start = Math.min(material.start, word.start);
         const end = Math.max(material.end, word.end);
         if (this.free(start, end)) {
-          this.refuse(start, end, "wrong-part", `Row ${this.rowNumber(row)} says “${row.field.label}: ${row.field.value}”.`);
+          const shown = this.segment.text;
+          const own = row.field.value.trim();
+          const alone = !this.list.some((other) => other.end === material.start - 1 && !FUNCTION_WORDS.has(other.norm));
+          const fix = alone && /^[\p{L} -]{2,30}$/u.test(own) ? shown.slice(start, material.start) + matchCase(own, material.text) + shown.slice(material.end, end) : undefined;
+          this.refuse(start, end, "wrong-part", `Row ${this.rowNumber(row)} says “${row.field.label}: ${row.field.value}”.`, fix);
         }
       });
     }
@@ -309,8 +397,10 @@ class SegmentCheck {
       const shown = this.segment.text.slice(claim.start, claim.end);
       const named = claim.dimension === "count" ? undefined : this.measureNear(claim, all);
       const matches = this.preferred(this.rows.filter((row) => row.quantities.some((own) => sameQuantity(claim, own))));
+      // "9 cm wide" next to "Width: 7 cm" and "Size: 7 x 9 cm": the row that speaks about the width decides.
+      const own = named !== undefined && this.rows.some((row) => row.measure === named && row.quantities.length > 0);
       const fitting = matches.find((row) =>
-        claim.dimension === "count" ? this.countFits(claim, row) : !named || !row.measure || row.measure === named,
+        claim.dimension === "count" ? this.countFits(claim, row) : !named || row.measure === named || (!row.measure && !own),
       );
       if (fitting) {
         this.support(claim.start, claim.end, fitting);
@@ -321,23 +411,39 @@ class SegmentCheck {
           claim.end,
           claim.dimension === "count" ? "number" : "measurement",
           `${shown} belongs to row ${this.rowNumber(row)}, “${row.field.label}”, not to what is said here.`,
+          this.figureFor(claim, named),
         );
       } else {
-        this.refuse(claim.start, claim.end, claim.dimension === "count" ? "number" : "measurement", `“${shown}” is not in the product data.`);
+        this.refuse(claim.start, claim.end, claim.dimension === "count" ? "number" : "measurement", `“${shown}” is not in the product data.`, this.figureFor(claim, named));
       }
     }
   }
 
-  /** Which measure is this figure said to be? "30 cm wide", "a height of 30 cm", "30 cm in diameter". */
+  /** The figure the data has for this measure, if there is exactly one it can mean. */
+  private figureFor(claim: Quantity, named: string | undefined): string | undefined {
+    if (claim.dimension === "count") return undefined;
+    const rows = this.rows.filter(
+      (row) =>
+        row.field.kind === "structured" &&
+        row.rank === 3 &&
+        row.quantities.length === 1 &&
+        row.quantities[0]!.dimension === claim.dimension &&
+        row.quantities[0]!.end - row.quantities[0]!.start >= cleanText(row.field.value).length,
+    );
+    const fitting = named ? rows.filter((row) => row.measure === named) : rows;
+    return fitting.length === 1 ? cleanText(fitting[0]!.field.value) : undefined;
+  }
+
+  /** Which measure is this figure said to be? "30 cm wide", "a height of 30 cm", "30 cm in diameter", "Height: 30 cm". */
   private measureNear(claim: Quantity, all: Quantity[]): string | undefined {
-    const blocked = (from: number, to: number) =>
-      /[.;:,!?]/.test(this.segment.text.slice(from, to)) || all.some((other) => other !== claim && other.start >= from && other.end <= to);
+    const blocked = (from: number, to: number, ends = /[.;:,!?]/) =>
+      ends.test(this.segment.text.slice(from, to)) || all.some((other) => other !== claim && other.start >= from && other.end <= to);
     const after = this.list.filter((word) => word.start >= claim.end).slice(0, 3);
     const before = this.list.filter((word) => word.end <= claim.start).slice(-4).reverse();
     if (after[0] && !blocked(claim.end, after[0].start) && measureNamed(after[0].norm)) return measureNamed(after[0].norm);
     const inMeasure = after[0]?.norm === "in" && after[1] && !blocked(claim.end, after[1].start) ? measureNamed(after[1].norm) : undefined;
     if (inMeasure) return inMeasure;
-    for (const word of before) if (!blocked(word.end, claim.start) && measureNamed(word.norm)) return measureNamed(word.norm);
+    for (const word of before) if (!blocked(word.end, claim.start, /[.;,!?]/) && measureNamed(word.norm)) return measureNamed(word.norm);
     return undefined;
   }
 
@@ -464,10 +570,7 @@ export function checkLimits(copy: Copy, channel: Channel, voice: Voice): LimitPr
   for (const { path, segment } of segmentsOf(copy)) {
     const list = words(segment.text);
     for (const term of terms) {
-      const wanted = words(term);
-      const hit =
-        wanted.length > 0 &&
-        list.some((_, i) => wanted.every((word, offset) => list[i + offset] && sameWord(word.norm, list[i + offset]!.norm)));
+      const hit = findTerm(list, term).length > 0;
       if (hit) problems.push({ part: path.split(".")[0] as LimitProblem["part"], message: `“${term}” is not allowed here.` });
     }
   }
@@ -493,7 +596,34 @@ export function checkCopy(copy: Copy, facts: ProductFacts, channel: Channel, voi
     path,
     marks: new SegmentCheck(segment, facts, rows, neutral, rules, banned).run(),
   }));
-  const limits = checkLimits(copy, channel, voice);
+  return summed(segments, checkLimits(copy, channel, voice));
+}
+
+function summed(segments: Report["segments"], limits: LimitProblem[]): Report {
   const unsupported = segments.reduce((sum, part) => sum + part.marks.filter((mark) => mark.status === "unsupported").length, 0);
   return { clean: unsupported === 0 && limits.length === 0, unsupported, segments, limits };
+}
+
+/**
+ * Adds what a second reader objected to. It can only add: there is no way to say here that something is fine,
+ * so neither a model nor text that talks to a model can clear a mark the code has set.
+ */
+export function withObjections(report: Report, copy: Copy, objections: Objection[]): Report {
+  const texts = new Map(segmentsOf(copy).map(({ path, segment }) => [path, segment.text]));
+  const standing = objections.filter((objection) => [...texts.values()].includes(objection.sentence));
+  if (standing.length === 0) return report;
+  const segments = report.segments.map(({ path, marks }) => {
+    const text = texts.get(path) ?? "";
+    let list = marks;
+    for (const { sentence, words: quoted, reason, by } of standing) {
+      if (sentence !== text) continue;
+      const at = quoted ? text.indexOf(quoted) : -1;
+      const start = at < 0 ? 0 : at;
+      const end = at < 0 ? text.length : at + quoted.length;
+      const added: Mark = { start, end, status: "unsupported", rule: "objection", message: `${by === "model" ? "The second reader" : "A reviewer"} objected: ${reason}` };
+      list = [...list.filter((mark) => mark.status === "unsupported" || mark.end <= start || mark.start >= end), added];
+    }
+    return { path, marks: list.toSorted((a, b) => a.start - b.start || a.end - b.end) };
+  });
+  return { ...summed(segments, report.limits), objections: standing };
 }

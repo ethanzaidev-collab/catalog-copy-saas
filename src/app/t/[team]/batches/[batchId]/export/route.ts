@@ -1,19 +1,8 @@
 import { operations } from "@/server/operations";
-import { respond } from "@/web/call";
+import { download, respond } from "@/web/call";
 
-export async function GET(_: Request, { params }: RouteContext<"/t/[team]/batches/[batchId]/export">) {
+export async function GET(request: Request, { params }: RouteContext<"/t/[team]/batches/[batchId]/export">) {
   const { team, batchId } = await params;
-  return respond(
-    operations.exportBatch,
-    team,
-    { batchId },
-    ({ filename, csv }) =>
-      new Response(csv, {
-        headers: {
-          "Content-Type": "text/csv; charset=utf-8",
-          "Content-Disposition": `attachment; filename="${filename}"`,
-          "Cache-Control": "no-store",
-        },
-      }),
-  );
+  const format = new URL(request.url).searchParams.get("format") === "google" ? "google" : "csv";
+  return respond(operations.exportBatch, team, { batchId, format }, ({ filename, type, text }) => download(filename, type, text));
 }

@@ -74,3 +74,13 @@ export async function respond<Schema extends z.ZodType, Output>(
     throw error;
   }
 }
+
+export function download(filename: string, type: string, text: string): Response {
+  return new Response(text, {
+    headers: {
+      "Content-Type": `${type}; charset=utf-8`,
+      "Content-Disposition": `attachment; filename="${filename}"`,
+      "Cache-Control": "no-store",
+    },
+  });
+}

@@ -5,15 +5,20 @@ import type { Mapping } from "@/core/csv/read";
 import { Problem } from "@/ui/shell";
 import { commitImport } from "../actions";
 
-type Use = "sku" | "name" | "category" | "description" | "row" | "skip";
+type Use = "sku" | "name" | "category" | "description" | "currentTitle" | "currentBullets" | "currentDescription" | "row" | "skip";
 const USES: [Use, string][] = [
   ["sku", "SKU"],
   ["name", "Product name"],
   ["category", "Category"],
-  ["description", "Description"],
+  ["description", "Notes to write from"],
   ["row", "A row on the tag"],
+  ["currentTitle", "Shop copy: title"],
+  ["currentBullets", "Shop copy: bullets"],
+  ["currentDescription", "Shop copy: description"],
   ["skip", "Leave out"],
 ];
+/** Any number of columns can have one of these uses. */
+const SHARED: Use[] = ["row", "skip", "currentBullets"];
 
 function usesFrom(mapping: Mapping, count: number): Use[] {
   return Array.from({ length: count }, (_, index) => {
@@ -21,6 +26,9 @@ function usesFrom(mapping: Mapping, count: number): Use[] {
     if (mapping.name === index) return "name";
     if (mapping.category === index) return "category";
     if (mapping.description === index) return "description";
+    if (mapping.currentTitle === index) return "currentTitle";
+    if (mapping.currentDescription === index) return "currentDescription";
+    if (mapping.currentBullets.includes(index)) return "currentBullets";
     return mapping.attributes.includes(index) ? "row" : "skip";
   });
 }
@@ -33,18 +41,23 @@ export function MappingForm({ team, importId, headers, mapping }: { team: string
   const choose = (index: number, use: Use) =>
     setUses((current) =>
       // Only one column can be the SKU, the name and so on: the one that had this use becomes a plain row.
-      current.map((old, position) => (position === index ? use : old === use && use !== "row" && use !== "skip" ? "row" : old)),
+      current.map((old, position) => (position === index ? use : old === use && !SHARED.includes(use) ? "row" : old)),
     );
 
   const save = () =>
     start(async () => {
       const at = (use: Use) => uses.indexOf(use);
+      const maybe = (use: Use) => (at(use) < 0 ? null : at(use));
+      const every = (use: Use) => uses.flatMap((own, index) => (own === use ? [index] : []));
       const result = await commitImport(team, importId, {
         sku: at("sku"),
         name: at("name"),
-        category: at("category") < 0 ? null : at("category"),
-        description: at("description") < 0 ? null : at("description"),
-        attributes: uses.flatMap((use, index) => (use === "row" ? [index] : [])),
+        category: maybe("category"),
+        description: maybe("description"),
+        attributes: every("row"),
+        currentTitle: maybe("currentTitle"),
+        currentBullets: every("currentBullets"),
+        currentDescription: maybe("currentDescription"),
       });
       if (result?.problem) setProblem(result.problem);
     });
@@ -52,6 +65,9 @@ export function MappingForm({ team, importId, headers, mapping }: { team: string
   const ready = uses.includes("sku") && uses.includes("name");
   return (
     <div className="grid gap-5">
+      <p className="max-w-[70ch]">
+        Rows on the tag are what copy may say. Shop copy is what your shop shows today: it can be checked against the tag, and it never counts as a fact.
+      </p>
       <table className="w-full border-collapse bg-paper text-left">
         <thead>
           <tr className="border-b-2 border-ink">

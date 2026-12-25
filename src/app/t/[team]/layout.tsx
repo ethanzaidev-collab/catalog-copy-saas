@@ -20,7 +20,7 @@ export default async function TeamLayout({ children, params }: LayoutProps<"/t/[
           <Link href={`/t/${slug}`} className="no-underline">
             <Wordmark />
           </Link>
-          <TeamNav slug={slug} />
+          <TeamNav slug={slug} owner={team.role === "owner"} />
           <div className="ml-auto flex items-center gap-4 text-[0.9375rem]">
             <Link href="/teams" className="link">
               {team.name}

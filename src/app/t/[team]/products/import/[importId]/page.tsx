@@ -56,7 +56,7 @@ export default async function CheckImport({ params }: PageProps<"/t/[team]/produ
       <PageHead title={done ? "Import finished" : "Check the columns"} below={`${file.filename}, read as ${file.encoding}`}>
         {done && (
           <Link className="button button-main" href={`/t/${team}/batches/new?import=${file.id}`}>
-            Write copy for these products
+            Start a batch for these products
           </Link>
         )}
       </PageHead>

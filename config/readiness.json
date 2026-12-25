@@ -1,0 +1,16 @@
+{
+  "about": "What a buyer needs to know, per category. Each entry is met when the product has a row whose label contains one of the words and whose value is not empty. Used to say what is missing before copy is written; it says nothing about how good the copy will be.",
+  "byCategory": {
+    "drinkware": { "Material": ["material"], "Capacity": ["capacity", "volume"] },
+    "bags": { "Material": ["material"], "Size or capacity": ["capacity", "size", "height", "width", "dimensions"] },
+    "lighting": { "Power or light output": ["power", "light output", "lumen"], "Size": ["height", "size", "diameter", "width", "dimensions"] },
+    "bedding": { "Material": ["material"], "Size": ["size", "width", "dimensions"] },
+    "kitchen": { "Material": ["material"], "Size": ["length", "width", "size", "diameter", "capacity", "dimensions"] },
+    "stationery": { "Pages or pieces": ["pages", "pieces", "sheets", "quantity"], "Format": ["format", "size", "dimensions"] },
+    "candles": { "Wax": ["wax"], "Weight or burn time": ["weight", "burn time"] },
+    "skincare": { "Volume or weight": ["volume", "weight", "size"], "Ingredients": ["ingredient"] },
+    "toys": { "Material": ["material"], "Recommended age": ["age"] },
+    "outdoor": { "Material": ["material"], "Weight": ["weight"] },
+    "tech": { "Connection or power": ["connection", "power", "battery", "port"], "Size": ["size", "length", "width", "height", "dimensions"] }
+  }
+}

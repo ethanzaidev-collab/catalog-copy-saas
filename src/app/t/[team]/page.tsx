@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { operations } from "@/server/operations";
+import { batchTitle } from "@/ui/batch";
 import { PageHead } from "@/ui/shell";
 import { read, readOwn } from "@/web/call";
 
@@ -18,20 +19,20 @@ export default async function Batches({ params }: PageProps<"/t/[team]">) {
       <PageHead title="Batches">
         {mayWrite && (
           <Link className="button button-main" href={`/t/${team}/batches/new`}>
-            Write new copy
+            Start a batch
           </Link>
         )}
       </PageHead>
       {batches.length === 0 ? (
         <p className="max-w-xl">
-          A batch is copy for many products and one channel. {mayWrite ? "Import your products, then start the first one." : "There is none to review yet."}
+          A batch is copy for many products and one channel: newly written, or the copy your shop has today, put through the check. {mayWrite ? "Import your products, then start the first one." : "There is none to review yet."}
         </p>
       ) : (
         <div className="overflow-x-auto bg-paper">
           <table className="w-full border-collapse text-left">
             <thead>
               <tr className="border-b-2 border-ink">
-                <th className="px-4 py-2 font-semibold">Channel</th>
+                <th className="px-4 py-2 font-semibold">Batch</th>
                 <th className="px-4 py-2 font-semibold">Started</th>
                 <th className="px-4 py-2 text-right font-semibold">Products</th>
                 <th className="px-4 py-2 text-right font-semibold">Need a look</th>
@@ -44,9 +45,9 @@ export default async function Batches({ params }: PageProps<"/t/[team]">) {
                 <tr key={batch.id} className="border-b border-line">
                   <td className="px-4 py-2.5">
                     <Link className="link font-semibold" href={`/t/${team}/batches/${batch.id}`}>
-                      {batch.channel}
+                      {batchTitle(batch)}
                     </Link>
-                    {batch.status === "running" && <span className="hint ml-3">writing</span>}
+                    {batch.status === "running" && <span className="hint ml-3">running</span>}
                   </td>
                   <td className="px-4 py-2.5 text-muted">{when.format(batch.createdAt)}</td>
                   <td className="px-4 py-2.5 text-right">{batch.total.toLocaleString("en-US")}</td>

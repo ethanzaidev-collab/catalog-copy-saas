@@ -8,7 +8,7 @@ import { buildWorld, fingerprint, type World } from "../support/world";
 let mine: World;
 let theirs: World;
 let app: Client;
-const TABLES = ["teams", "memberships", "imports", "products", "batches", "items", "drafts", "decisions", "audit_events"];
+const TABLES = ["teams", "memberships", "imports", "products", "batches", "items", "drafts", "decisions", "audit_events", "rulesets", "ruleset_versions", "spot_checks"];
 
 beforeAll(async () => {
   mine = await buildWorld("MINE");
@@ -73,7 +73,7 @@ test("a row cannot point at another team's row, although foreign key checks bypa
 });
 
 test("the record cannot be rewritten, not even by the team itself", async () => {
-  for (const table of ["drafts", "decisions", "audit_events"]) {
+  for (const table of ["drafts", "decisions", "audit_events", "ruleset_versions"]) {
     for (const statement of [`delete from app.${table}`, `update app.${table} set created_at = now()`, `truncate app.${table}`]) {
       await expect(as({ team: mine.teamId }, () => app.query(statement)), statement).rejects.toThrow(/permission denied/);
     }

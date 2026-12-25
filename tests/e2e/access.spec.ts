@@ -21,14 +21,16 @@ async function setUp(browser: Browser): Promise<Mine> {
   const buffer = Buffer.from("SKU,Name,Category,Material\nS-1,Hidden Trowel,Garden,Steel\n");
   const importId = await importFile(page, team, { name: "secret.csv", mimeType: "text/csv", buffer });
   await page.getByRole("button", { name: "Import these products" }).click();
-  await page.getByRole("link", { name: "Write copy for these products" }).click();
+  await page.getByRole("link", { name: "Start a batch for these products" }).click();
   await page.getByRole("button", { name: "Write copy for 1 product" }).click();
   await page.waitForURL(/\/batches\/[0-9a-f-]{36}$/);
   const batchId = page.url().split("/").at(-1)!;
   await page.getByRole("button", { name: "Approve the 1 that passed" }).click({ timeout: 15_000 });
   await expect(page.getByRole("link", { name: "Export 1 approved as CSV" })).toBeVisible();
   const itemId = (await page.getByRole("link", { name: "Hidden Trowel" }).getAttribute("href"))!.split("/").at(-1)!;
-  return { context, ids: { team, importId, batchId, itemId } };
+  await page.goto(`/t/${team}/rules`);
+  const rulesetId = (await page.getByRole("link", { name: "Own storefront" }).getAttribute("href"))!.split("/").at(-1)!;
+  return { context, ids: { team, importId, batchId, itemId, rulesetId } };
 }
 
 const fill = (template: string, ids: Record<string, string>) =>
@@ -39,7 +41,7 @@ const fill = (template: string, ids: Record<string, string>) =>
 
 test("another team's addresses give nothing away", async ({ browser }) => {
   const mine = await setUp(browser);
-  expect(teamPaths.length).toBeGreaterThan(8);
+  expect(teamPaths.length).toBeGreaterThan(15);
 
   const outsider = await browser.newContext();
   const page = await outsider.newPage();

@@ -2,14 +2,10 @@ import "server-only";
 import { randomBytes, randomUUID } from "node:crypto";
 import { asc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
-import { auditEvents, memberships, people, teams } from "../schema";
-import { EVERYONE, personOperation, teamOperation } from "./core";
-
-const line = (what: string, max: number) =>
-  z
-    .string()
-    .transform((value) => value.replace(/\s+/g, " ").trim())
-    .pipe(z.string().min(1, `Enter ${what}.`).max(max, `Use at most ${max} characters for ${what}.`));
+import { STARTING_SETS } from "@/core/ruleset";
+import { auditEvents, memberships, people, rulesets, rulesetVersions, teams } from "../schema";
+import { EVERYONE, line, OWNER, personOperation, teamOperation } from "./core";
+import { changes } from "./rulesets";
 
 export const me = personOperation({
   name: "account.me",
@@ -52,6 +48,10 @@ export const createTeam = personOperation({
       slug = `${slugFrom(teamName)}-${randomBytes(3).toString("hex")}`;
     }
     await tx.insert(memberships).values({ teamId: id, userId, role: "owner" });
+    for (const { name, rules } of STARTING_SETS) {
+      const [set] = await tx.insert(rulesets).values({ teamId: id, name }).returning({ id: rulesets.id });
+      await tx.insert(rulesetVersions).values({ teamId: id, rulesetId: set!.id, version: 1, rules });
+    }
     await tx.insert(auditEvents).values({ teamId: id, actorId: userId, action: "team.created", target: slug, detail: { name: teamName } });
     return { slug };
   },
@@ -68,4 +68,25 @@ export const listMembers = teamOperation({
       .innerJoin(people, eq(people.id, memberships.userId))
       .where(eq(memberships.teamId, team.id))
       .orderBy(asc(people.email)),
+});
+
+/** How this team wants copy approved. */
+export const getPolicy = teamOperation({
+  name: "teams.policy",
+  roles: EVERYONE,
+  input: z.strictObject({}),
+  run: async ({ team: { approveTogether, secondPerson }, role }) => ({ approveTogether, secondPerson, mayChange: role === "owner" }),
+});
+
+export const setPolicy = teamOperation({
+  name: "teams.setPolicy",
+  roles: OWNER,
+  input: z.strictObject({ approveTogether: z.boolean(), secondPerson: z.boolean() }),
+  run: async ({ tx, team, audit }, input) => {
+    const changed = changes({ approveTogether: team.approveTogether, secondPerson: team.secondPerson }, input);
+    if (Object.keys(changed.after).length === 0) return input;
+    await tx.update(teams).set(input).where(eq(teams.id, team.id));
+    await audit("team.policy", null, changed);
+    return input;
+  },
 });

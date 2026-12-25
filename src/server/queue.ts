@@ -3,7 +3,7 @@ import { sql } from "drizzle-orm";
 import { fromDrizzle, PgBoss } from "pg-boss";
 import type { Tx } from "./db";
 import { env } from "./env";
-import { QUEUE_SCHEMA, WRITE_COPY, type WriteCopyJob } from "./queues";
+import { QUEUE_SCHEMA, RECHECK_COPY, WRITE_COPY, type RecheckJob, type WriteCopyJob } from "./queues";
 
 const holder = globalThis as unknown as { factseamQueue?: Promise<PgBoss> };
 
@@ -37,6 +37,11 @@ export async function enqueueWriting(tx: Tx, jobs: WriteCopyJob[]): Promise<void
       { db },
     );
   }
+}
+
+export async function enqueueRecheck(tx: Tx, job: RecheckJob): Promise<void> {
+  const boss = await sender();
+  await boss.insert(RECHECK_COPY, [{ data: job, group: { id: job.teamId } }], { db: fromDrizzle(tx, sql) });
 }
 
 export async function closeQueue(): Promise<void> {

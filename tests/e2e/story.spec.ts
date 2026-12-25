@@ -17,9 +17,17 @@ test("from sign-up to the exported file", async ({ page }) => {
   await page.getByRole("button", { name: "Import these products" }).click();
   await expect(page.getByRole("heading", { name: "Import finished" })).toBeVisible();
 
-  await page.getByRole("link", { name: "Write copy for these products" }).click();
-  await page.getByText("Marketplace listing").click();
+  // The team's own rules first: a warmer tone, and a word it does not want to see.
+  await page.getByRole("link", { name: "Rules" }).click();
+  await page.getByRole("link", { name: "Marketplace listing" }).click();
   await page.getByText("Warm", { exact: true }).click();
+  await page.getByLabel("Words your brand never uses").fill("premium");
+  await page.getByRole("button", { name: "Save the rules" }).click();
+  await expect(page.getByText("Version 2, saved by Mara Lind")).toBeVisible();
+
+  await page.getByRole("link", { name: "Batches" }).click();
+  await page.getByRole("link", { name: "Start a batch" }).click();
+  await page.getByText("Marketplace listing").click();
   await page.getByRole("button", { name: "Write copy for 200 products" }).click();
   await page.waitForURL(/\/batches\/[0-9a-f-]{36}$/);
   const batch = page.url();
@@ -31,16 +39,17 @@ test("from sign-up to the exported file", async ({ page }) => {
   expect(flagged.length).toBeGreaterThan(0);
   for (const [index, link] of flagged.entries()) {
     await page.goto(link);
-    const findings = page.getByRole("region", { name: "What to look at" });
-    await expect(findings).toBeVisible();
+    const findings = page.getByRole("group", { name: /^Needs a look/ });
+    await expect(findings.first()).toBeVisible();
     if (index === 0) {
       await page.keyboard.press("a");
-      await expect(page.getByRole("alert").filter({ hasText: /Fix the marked words|cannot/ }).or(page.getByRole("button", { name: /Approve/, disabled: true }))).toBeVisible();
+      const refused = page.getByRole("alert").filter({ hasText: "Fix the marked words" });
+      await expect(refused.or(page.getByRole("button", { name: /^Approve/, disabled: true }))).toBeVisible();
     }
-    while (await findings.isVisible()) {
-      const version = await page.getByText(/version \d+\./).textContent();
-      await findings.getByRole("button", { name: /^Remove this/ }).first().click();
-      await expect(page.getByText(version!)).toBeHidden();
+    while ((await findings.count()) > 0) {
+      const before = await findings.count();
+      await findings.first().getByRole("button", { name: /^Remove/ }).click();
+      await expect(findings).toHaveCount(before - 1);
     }
     await expect(page.getByText("Passed the check", { exact: true })).toBeVisible();
     await page.keyboard.press("a");
@@ -67,7 +76,7 @@ test("a person can edit, and what they write is checked too", async ({ page }) =
   const buffer = Buffer.from("SKU;Name;Category;Material;Capacity\nM-1;Fen Mug;Drinkware;Stoneware;300 ml\n");
   await importFile(page, team, { name: "one.csv", mimeType: "text/csv", buffer });
   await page.getByRole("button", { name: "Import these products" }).click();
-  await page.getByRole("link", { name: "Write copy for these products" }).click();
+  await page.getByRole("link", { name: "Start a batch for these products" }).click();
   await page.getByRole("button", { name: "Write copy for 1 product" }).click();
   await expect(page.getByRole("button", { name: "Approve the 1 that passed" })).toBeVisible({ timeout: 15_000 });
   await page.getByRole("link", { name: "Fen Mug" }).click();
@@ -77,13 +86,62 @@ test("a person can edit, and what they write is checked too", async ({ page }) =
   await page.keyboard.press("e");
   await page.getByLabel("Description").fill("The Fen Mug holds 400 ml. It is waterproof.");
   await page.getByRole("button", { name: "Save and check" }).click();
-  const findings = page.getByRole("region", { name: "What to look at" });
-  await expect(findings).toContainText("“400 ml” is not in the product data.");
-  await expect(findings).toContainText("waterproof");
+  const findings = page.getByRole("group", { name: /^Needs a look/ });
+  await expect(findings.first()).toContainText("“400 ml” is not in the product data.");
+  await expect(findings.last()).toContainText("waterproof");
 
-  await page.keyboard.press("e");
-  await page.getByLabel("Description").fill("The Fen Mug holds 300 ml.");
-  await page.getByRole("button", { name: "Save and check" }).click();
+  // One press puts the figure from the data in its place; the other claim turns out to be true.
+  await findings.first().getByRole("button", { name: "Change to “300 ml”" }).click();
+  await expect(findings).toHaveCount(1);
+  await findings.getByRole("button", { name: "It is true" }).click();
+  await page.getByLabel("Row").fill("Water resistance");
+  await page.getByLabel("How do you know?").fill("Test report of the supplier");
+  await page.getByRole("button", { name: "Add it to the product data" }).click();
   await expect(page.getByText("Passed the check", { exact: true })).toBeVisible();
-  await expect(page.getByRole("region", { name: "History" })).toContainText("Noor Haddad edited this copy");
+  await expect(page.getByRole("region", { name: "Product data" })).toContainText("Confirmed by Noor Haddad: Test report of the supplier");
+
+  // A new wording for one bullet, from the background worker.
+  const bullet = page.getByRole("region", { name: "Copy", exact: true }).getByRole("listitem").filter({ hasText: "Made of" }).first();
+  await bullet.hover();
+  await bullet.getByRole("button", { name: "Rewrite this bullet" }).click();
+  await expect(page.getByRole("region", { name: "History" })).toContainText("version 4", { timeout: 15_000 });
+  await expect(page.getByRole("region", { name: "History" })).toContainText("Noor Haddad edited this copy, version 3");
+
+  await page.getByText("What changed").first().click();
+  await expect(page.getByRole("region", { name: "History" }).locator("del").first()).toBeVisible();
+  await page.getByRole("link", { name: "Record" }).click();
+  await expect(page.getByText("Confirmed for M-1: Water resistance, waterproof. Known from: Test report of the supplier")).toBeVisible();
+});
+
+test("the copy a shop already has is checked, sampled and exported", async ({ page }) => {
+  await signIn(page, address("ines"));
+  const team = await createTeam(page, "Ines Falk", "Tansy and Rook");
+  const lines = ["SKU,Name,Category,Material,Capacity,Color,Current title,Current bullets,Current description"];
+  const shop = (sku: string, text: string) => `${sku},Fen Mug,Drinkware,Stoneware,300 ml,Sand,Fen Mug,Made of stoneware | Holds 300 ml | Color: Sand,${text}`;
+  lines.push(shop("M-1", "<p>A simple mug for every day.</p>"), shop("M-2", "<p>It will last for a long time.</p>"), shop("M-3", "<p>For coffee in the morning.</p>"));
+  await importFile(page, team, { name: "shop.csv", mimeType: "text/csv", buffer: Buffer.from(lines.join("\n")) });
+  await page.getByRole("button", { name: "Import these products" }).click();
+  await page.getByRole("link", { name: "Start a batch for these products" }).click();
+  await page.getByText("Check the copy your shop has").click();
+  await page.getByRole("button", { name: "Check the copy of 3 products" }).click();
+  await expect(page.getByRole("button", { name: "Approve the 2 that passed" })).toBeVisible({ timeout: 15_000 });
+  const batch = page.url();
+  await expect(page.getByRole("row", { name: /M-2/ })).toContainText("last");
+
+  // A sample of what passed: one text is fine, in the other a person sees something the check does not.
+  await page.getByRole("link", { name: "Read a sample" }).click();
+  await page.getByRole("button", { name: "Draw a random sample" }).click();
+  await page.getByRole("button", { name: "Nothing wrong, next" }).click();
+  await expect(page.getByText("2 of 2")).toBeVisible();
+  await page.getByRole("group", { name: "Description" }).getByRole("checkbox").check();
+  await page.getByLabel("What is wrong with it?").fill("We do not say when to use it");
+  await page.getByRole("button", { name: "Send it back to review, next" }).click();
+  await expect(page.getByText(/^2 read, 1 with something the check had missed\./)).toBeVisible();
+
+  await page.goto(batch);
+  await page.getByRole("button", { name: "Approve the 1 that passed" }).click();
+  const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("link", { name: "Google product file" }).click()]);
+  const feed = readFileSync(await download.path(), "utf8").trimEnd().split("\n");
+  expect(feed).toHaveLength(2);
+  expect(feed[1]).not.toContain("trained_algorithmic_media");
 });

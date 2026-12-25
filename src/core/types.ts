@@ -36,11 +36,25 @@ export type RuleId =
   | "not-in-data"
   | "bad-source"
   | "link"
-  | "banned-term";
+  | "banned-term"
+  /** The words are harmless one by one, the sentence is a promise. */
+  | "promise"
+  /** A second reader, a model or a person, objected. */
+  | "objection";
 
 export type Mark =
   | { start: number; end: number; status: "supported"; field: string }
-  | { start: number; end: number; status: "unsupported"; rule: RuleId; message: string };
+  | {
+      start: number;
+      end: number;
+      status: "unsupported";
+      rule: RuleId;
+      message: string;
+      /** What the product data says instead, ready to put in the place of the marked words. */
+      fix?: string;
+      /** No product data can ever back this, so there is no point in offering to add some. */
+      never?: true;
+    };
 
 export type SegmentPath = "title" | `bullets.${number}` | `description.${number}`;
 
@@ -54,12 +68,25 @@ export interface LimitProblem {
   message: string;
 }
 
+/**
+ * "This sentence says something that is not true", from somebody who read it: a second model or a person.
+ * It is tied to the wording, so it stays while the sentence stays and goes when the sentence is changed.
+ */
+export interface Objection {
+  sentence: string;
+  /** The words objected to, or empty for the whole sentence. */
+  words: string;
+  reason: string;
+  by: "model" | "person";
+}
+
 export interface Report {
   /** True when nothing is unsupported and every hard limit holds. Only clean copy can pass without a person. */
   clean: boolean;
   unsupported: number;
   segments: SegmentReport[];
   limits: LimitProblem[];
+  objections?: Objection[];
 }
 
 export interface Channel {
@@ -88,6 +115,14 @@ export function segmentsOf(copy: Copy): { path: SegmentPath; segment: Segment }[
     ...copy.bullets.map((segment, index) => ({ path: `bullets.${index}` as const, segment })),
     ...copy.description.map((segment, index) => ({ path: `description.${index}` as const, segment })),
   ];
+}
+
+/** The copy with one part replaced, or taken out when there is nothing to put there. A title cannot be taken out. */
+export function withPart(copy: Copy, path: SegmentPath, next: Segment | null): Copy {
+  if (path === "title") return next ? { ...copy, title: next } : copy;
+  const [part, position] = path.split(".") as ["bullets" | "description", string];
+  const list = copy[part].flatMap((segment, index) => (index === Number(position) ? (next ? [next] : []) : [segment]));
+  return { ...copy, [part]: list };
 }
 
 export function descriptionText(copy: Copy): string {

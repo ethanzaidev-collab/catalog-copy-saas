@@ -9,9 +9,16 @@ export function ApproveReady({ team, batchId, ready }: { team: string; batchId: 
   const approve = () =>
     start(async () => {
       const result = await approveReady(team, batchId);
-      if (!result.ok) setMessage(result.message);
-      else if (result.data.held > 0) setMessage(`${result.data.held} were held back, because their product data changed since they were written.`);
-      else setMessage("");
+      if (!result.ok) return setMessage(result.message);
+      const { held, own } = result.data;
+      setMessage(
+        [
+          held > 0 && `${held} ${held === 1 ? "was" : "were"} held back, because the product data changed since then.`,
+          own > 0 && `${own} ${own === 1 ? "waits" : "wait"} for somebody else, because you made the last edit.`,
+        ]
+          .filter(Boolean)
+          .join(" "),
+      );
     });
   return (
     <>

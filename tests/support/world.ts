@@ -43,12 +43,20 @@ const seg = (text: string) => ({ text, sources: [] as string[] });
 export const HONEST: Copy = { title: seg("Mug"), bullets: [seg("Made of cork."), seg("For every day."), seg("A simple shape.")], description: [seg("Holds 300 ml.")] };
 /** Adds a claim no product has. */
 export const LYING: Copy = { ...HONEST, description: [seg("Holds 300 ml."), seg("Fully waterproof.")] };
-export const writerOf = (copy: Copy): Writer => ({ provider: "offline", model: "test writer", write: async () => copy });
+export const writerOf = (copy: Copy, rewritten = "A calm shape."): Writer => ({
+  provider: "offline",
+  model: "test writer",
+  write: async () => copy,
+  rewrite: async () => ({ text: rewritten, sources: [] }),
+});
 
 export const csvFor = (marker: string, count = 3) =>
   Buffer.from(
-    `SKU,Name,Category,Material,Capacity,Description\n${Array.from({ length: count }, (_, i) => `${marker}-${i + 1},${marker} Mug,Drinkware,Cork,300 ml,Notes`).join("\n")}\n`,
+    `SKU,Name,Category,Material,Capacity,Description,Current title,Current description\n${Array.from({ length: count }, (_, i) => `${marker}-${i + 1},${marker} Mug,Drinkware,Cork,300 ml,Notes,${marker} Mug,Holds 300 ml. Fully waterproof.`).join("\n")}\n`,
   );
+export const MAPPING = { sku: 0, name: 1, category: 2, description: 5, attributes: [3, 4], currentTitle: 6, currentBullets: [], currentDescription: 7 };
+/** For files that hold no copy of the shop's own. */
+export const PLAIN_MAPPING = { ...MAPPING, currentTitle: null, currentDescription: null };
 
 export interface World {
   slug: string;
@@ -63,6 +71,11 @@ export interface World {
   /** Has an unsupported claim. */
   flaggedItem: string;
   approvedItem: string;
+  productId: string;
+  /** Three rule sets come with a team; this is the one for its own storefront. */
+  rulesetId: string;
+  /** Drawn for a spot check and not read yet: the approved item. */
+  spotCheckId: string;
 }
 
 export async function buildWorld(marker: string): Promise<World> {
@@ -73,9 +86,8 @@ export async function buildWorld(marker: string): Promise<World> {
   await join(slug, people.reviewer, "reviewer");
 
   const upload = (bytes: Buffer) => executeInTeam(operations.uploadFile, owner, slug, { filename: `${marker}.csv`, bytes: new Uint8Array(bytes) });
-  const mapping = { sku: 0, name: 1, category: 2, description: 5, attributes: [3, 4] };
   const { id: importId } = await upload(csvFor(marker));
-  await executeInTeam(operations.commitImport, owner, slug, { importId, mapping });
+  await executeInTeam(operations.commitImport, owner, slug, { importId, mapping: MAPPING });
   const { id: openImportId } = await upload(csvFor(marker));
 
   const batchId = await startBatch(slug, owner, importId);
@@ -85,15 +97,21 @@ export async function buildWorld(marker: string): Promise<World> {
   await writeItem({ teamId, itemId: flaggedItem! }, writerOf(LYING));
   await writeItem({ teamId, itemId: approvedItem! }, writerOf(HONEST));
   await executeInTeam(operations.approveItem, owner, slug, { itemId: approvedItem!, version: 1 });
-  return { slug, teamId, marker, people, importId, openImportId, batchId, readyItem: readyItem!, flaggedItem: flaggedItem!, approvedItem: approvedItem! };
+  // A confirmed row and a drawn spot check, so that every table has something in it that belongs to this team.
+  const { productId } = await executeInTeam(operations.getItem, owner, slug, { itemId: readyItem! });
+  await executeInTeam(operations.confirmFact, people.editor, slug, { productId, label: "Handle", value: "Oak", note: "label on the box" });
+  await executeInTeam(operations.drawSpotChecks, people.reviewer, slug, { batchId, count: 1 });
+  const spotCheckId = await admin(async (client) => (await client.query<{ id: string }>("select id from app.spot_checks where batch_id = $1", [batchId])).rows[0]!.id);
+  const rulesetId = await storefront(slug, owner);
+  return { slug, teamId, marker, people, importId, openImportId, batchId, readyItem: readyItem!, flaggedItem: flaggedItem!, approvedItem: approvedItem!, productId, rulesetId, spotCheckId };
 }
 
-export async function startBatch(slug: string, caller: Caller, importId: string | null): Promise<string> {
-  const { id } = await executeInTeam(operations.createBatch, caller, slug, {
-    channel: "storefront",
-    importId,
-    voice: { tone: "plain", avoid: [], sample: "" },
-  });
+export async function storefront(slug: string, caller: Caller): Promise<string> {
+  return (await executeInTeam(operations.listRulesets, caller, slug, {})).find((set) => set.name === "Own storefront")!.id;
+}
+
+export async function startBatch(slug: string, caller: Caller, importId: string | null, kind: "write" | "check" = "write"): Promise<string> {
+  const { id } = await executeInTeam(operations.createBatch, caller, slug, { kind, rulesetId: await storefront(slug, caller), importId });
   return id;
 }
 
@@ -103,7 +121,7 @@ export const itemsOf = (batchId: string): Promise<string[]> =>
 /** Everything a team has, as one string: if this is the same before and after, nothing of theirs was changed. */
 export const fingerprint = (teamId: string): Promise<string> =>
   admin(async (client) => {
-    const tables = ["imports", "products", "batches", "items", "drafts", "decisions", "audit_events", "memberships"];
+    const tables = ["imports", "products", "batches", "items", "drafts", "decisions", "audit_events", "memberships", "rulesets", "ruleset_versions", "spot_checks"];
     const parts: string[] = [];
     for (const table of tables) {
       const { rows } = await client.query<{ hash: string }>(
@@ -112,5 +130,7 @@ export const fingerprint = (teamId: string): Promise<string> =>
       );
       parts.push(`${table}:${rows[0]!.hash}`);
     }
+    const { rows } = await client.query<{ line: string }>("select t::text as line from app.teams t where id = $1", [teamId]);
+    parts.push(rows[0]!.line);
     return parts.join(" ");
   });

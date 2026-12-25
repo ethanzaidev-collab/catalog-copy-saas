@@ -11,10 +11,15 @@ import {
   suggestMapping,
   type Mapping,
 } from "@/core/csv/read";
+import { toCsv } from "@/core/csv/write";
 import { cleanText } from "@/core/gate/text";
+import { readiness } from "@/core/readiness";
 import { OperationError } from "../errors";
+import { factsOf, rulesFor } from "../checking";
+import { enqueueRecheck } from "../queue";
 import { imports, products } from "../schema";
 import { EDITOR, EVERYONE, gone, teamOperation, uuid } from "./core";
+import { currentRules } from "./rulesets";
 
 export const PAGE = 50;
 
@@ -98,9 +103,12 @@ export const commitImport = teamOperation({
       category: column.nullable(),
       description: column.nullable(),
       attributes: z.array(column).max(FILE_LIMITS.columns),
+      currentTitle: column.nullable(),
+      currentBullets: z.array(column).max(FILE_LIMITS.bulletColumns, `At most ${FILE_LIMITS.bulletColumns} columns can hold bullets.`),
+      currentDescription: column.nullable(),
     }) satisfies z.ZodType<Mapping>,
   }),
-  run: async ({ tx, team, audit }, { importId, mapping }) => {
+  run: async ({ tx, team, userId, audit }, { importId, mapping }) => {
     const [found] = await tx
       .select()
       .from(imports)
@@ -113,6 +121,7 @@ export const commitImport = teamOperation({
 
     const { products: rows, report } = readProducts(found.rawText, found.delimiter, found.headers, mapping);
     if (rows.length === 0) throw new OperationError("invalid", "No row could be read with this mapping. Check the SKU and name columns.");
+    const hasCopy = mapping.currentTitle !== null || mapping.currentDescription !== null || mapping.currentBullets.length > 0;
     for (let start = 0; start < rows.length; start += 500) {
       await tx
         .insert(products)
@@ -124,6 +133,7 @@ export const commitImport = teamOperation({
             name: row.name,
             category: row.category,
             fields: row.fields,
+            currentCopy: row.currentCopy,
           })),
         )
         .onConflictDoUpdate({
@@ -133,28 +143,81 @@ export const commitImport = teamOperation({
             name: sql`excluded.name`,
             category: sql`excluded.category`,
             fields: sql`excluded.fields`,
+            // A file without columns for it says nothing about the copy the shop shows.
+            ...(hasCopy ? { currentCopy: sql`excluded.current_copy` } : {}),
             updatedAt: sql`now()`,
           },
         });
     }
     // The uploaded text is not needed any more, so it is not kept.
     await tx.update(imports).set({ status: "done", mapping, report, rawText: null }).where(eq(imports.id, importId));
+    await enqueueRecheck(tx, { teamId: team.id, importId, userId });
     await audit("import.finished", importId, { filename: found.filename, accepted: report.accepted, skipped: report.skippedCount });
     return { accepted: report.accepted, skipped: report.skippedCount };
   },
 });
 
-/** What a new batch would cover. */
+/** What a new batch would cover: how many products there are, and how many have copy that could be checked. */
 export const countProducts = teamOperation({
   name: "products.count",
   roles: EDITOR,
   input: z.strictObject({ importId: uuid.nullable() }),
   run: async ({ tx, team }, { importId }) => {
     const [total] = await tx
-      .select({ value: count() })
+      .select({ value: count(), withCopy: count(products.currentCopy) })
       .from(products)
       .where(and(eq(products.teamId, team.id), importId ? eq(products.importId, importId) : undefined));
-    return { total: total!.value };
+    return { total: total!.value, withCopy: total!.withCopy };
+  },
+});
+
+const LISTED = 200;
+
+/** Which products have what a rule set needs, before anything is written. */
+export const checkReadiness = teamOperation({
+  name: "products.readiness",
+  roles: EVERYONE,
+  input: z.strictObject({ rulesetId: uuid.nullable(), importId: uuid.nullable() }),
+  run: async ({ tx, team }, { rulesetId, importId }) => {
+    const set = await currentRules(tx, team.id, rulesetId);
+    const { channel } = rulesFor(set.rules);
+    const all = await tx
+      .select()
+      .from(products)
+      .where(and(eq(products.teamId, team.id), importId ? eq(products.importId, importId) : undefined))
+      .orderBy(asc(products.sku));
+    const judged = all.map((product) => ({ id: product.id, sku: product.sku, name: product.name, ...readiness(factsOf(product), channel) }));
+    const open = judged.filter((product) => product.missing.length > 0);
+    const gaps = new Map<string, number>();
+    // The last requirement carries this product's own count, so it is counted under its plain name.
+    for (const { missing } of open) for (const what of missing) gaps.set(what.replace(/, has \d+$/, ""), (gaps.get(what.replace(/, has \d+$/, "")) ?? 0) + 1);
+    return {
+      ruleset: { id: set.id, name: set.name },
+      total: judged.length,
+      ready: judged.length - open.length,
+      gaps: [...gaps].map(([what, value]) => ({ what, value })).sort((a, b) => b.value - a.value),
+      open: open.toSorted((a, b) => a.met / a.total - b.met / b.total || a.sku.localeCompare(b.sku)).slice(0, LISTED),
+    };
+  },
+});
+
+/** The same as a list for whoever keeps the product file. */
+export const exportReadiness = teamOperation({
+  name: "products.exportReadiness",
+  roles: EVERYONE,
+  input: z.strictObject({ rulesetId: uuid.nullable(), importId: uuid.nullable() }),
+  run: async ({ tx, team }, { rulesetId, importId }) => {
+    const { channel } = rulesFor((await currentRules(tx, team.id, rulesetId)).rules);
+    const all = await tx
+      .select()
+      .from(products)
+      .where(and(eq(products.teamId, team.id), importId ? eq(products.importId, importId) : undefined))
+      .orderBy(asc(products.sku));
+    const lines = all.flatMap((product) => {
+      const { met, total, missing } = readiness(factsOf(product), channel);
+      return missing.length > 0 ? [[product.sku, product.name, product.category, `${met} of ${total}`, missing.join("; ")]] : [];
+    });
+    return { filename: "factseam-missing-data.csv", csv: toCsv([["SKU", "Product name", "Category", "Requirements met", "Missing"], ...lines]) };
   },
 });
 

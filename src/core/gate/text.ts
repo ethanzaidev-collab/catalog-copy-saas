@@ -66,6 +66,16 @@ export function sameWord(a: string, b: string): boolean {
   return stems(b).some((stem) => left.includes(stem));
 }
 
+/** Where a term stands in a text, word by word: "new" is in "a new mug" and not in "stoneware". */
+export function findTerm(list: Word[], term: string): { start: number; end: number }[] {
+  const wanted = words(term);
+  if (wanted.length === 0) return [];
+  return list.flatMap((first, i) => {
+    const last = list[i + wanted.length - 1];
+    return last && wanted.every((word, offset) => sameWord(word.norm, list[i + offset]!.norm)) ? [{ start: first.start, end: last.end }] : [];
+  });
+}
+
 export const NEGATIONS = new Set([
   "not",
   "no",
@@ -118,4 +128,24 @@ export function cleanText(text: string): string {
     .replace(INVISIBLE, "")
     .replace(/[\s\u2028\u2029]+/gu, " ")
     .trim();
+}
+
+const SHORTENED = /(?:^|\s)(?:approx|incl|excl|max|min|dia|no|nr|vs|e\.g|i\.e|fl)\.$/i;
+
+/** Splits at sentence ends and line breaks, but not after "approx." before a figure or before a small letter. */
+export function sentences(text: string): string[] {
+  const parts: string[] = [];
+  for (const line of text.split(/[\r\n\u2028\u2029]+/)) {
+    let open = "";
+    for (const piece of line.trim().split(/(?<=[.!?])\s+/)) {
+      if (!piece) continue;
+      if (open && !(/^\p{Ll}/u.test(piece) || (SHORTENED.test(open) && /^\d/.test(piece)))) {
+        parts.push(open);
+        open = "";
+      }
+      open = open ? `${open} ${piece}` : piece;
+    }
+    if (open) parts.push(open);
+  }
+  return parts;
 }

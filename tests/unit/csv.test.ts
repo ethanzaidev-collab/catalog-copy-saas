@@ -82,10 +82,10 @@ describe("reading rows", () => {
 
 describe("mapping", () => {
   const headers = ["SKU", "Name", "Size"];
-  const base = { sku: 0, name: 1, category: null, description: null, attributes: [2] };
+  const base = { sku: 0, name: 1, category: null, description: null, attributes: [2], currentTitle: null, currentBullets: [], currentDescription: null };
   test("a column that does not exist or is used twice is refused", () => {
     expect(checkMapping(base, headers)).toBeUndefined();
-    for (const wrong of [{ sku: 9 }, { name: -1 }, { attributes: [3] }, { attributes: [1] }, { attributes: [2, 2] }, { category: 0 }, { sku: 0.5 }]) {
+    for (const wrong of [{ sku: 9 }, { name: -1 }, { attributes: [3] }, { attributes: [1] }, { attributes: [2, 2] }, { category: 0 }, { sku: 0.5 }, { currentTitle: 1 }, { currentBullets: [2] }, { currentDescription: 9 }]) {
       expect(checkMapping({ ...base, ...wrong }, headers), JSON.stringify(wrong)).toBeTypeOf("string");
     }
   });

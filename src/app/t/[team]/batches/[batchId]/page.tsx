@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { operations } from "@/server/operations";
 import { PageHead } from "@/ui/shell";
+import { batchTitle, spotInWords } from "@/ui/batch";
 import { Status, STATUS_NAMES } from "@/ui/status";
 import { read, readOwn } from "@/web/call";
 import { ApproveReady } from "./approve";
@@ -12,6 +13,16 @@ export const metadata: Metadata = { title: "Batch" };
 const FILTERS = ["flagged", "ready", "approved", "rejected", "failed"] as const;
 type Filter = (typeof FILTERS)[number] | "all";
 
+function Findings({ list }: { list: string[] }) {
+  const shown = list.slice(0, 2);
+  return (
+    <>
+      {shown.join("; ")}
+      {list.length > shown.length && <span className="text-muted"> and {list.length - shown.length} more</span>}
+    </>
+  );
+}
+
 export default async function BatchPage({ params, searchParams }: PageProps<"/t/[team]/batches/[batchId]">) {
   const { team, batchId } = await params;
   const { show } = await searchParams;
@@ -20,6 +31,7 @@ export default async function BatchPage({ params, searchParams }: PageProps<"/t/
   const rows = await read(operations.listItems, team, { batchId, status: filter });
   const me = await readOwn(operations.me, {});
   const mayExport = me.teams.find((item) => item.slug === team)?.role !== "reviewer";
+  const spot = await read(operations.getSpotChecks, team, { batchId });
   const base = `/t/${team}/batches/${batchId}`;
   const { counts } = batch;
   const tabs = [
@@ -28,15 +40,41 @@ export default async function BatchPage({ params, searchParams }: PageProps<"/t/
   ];
   return (
     <>
-      <PageHead title={batch.channel} below={batch.total === 1 ? "1 product" : `${batch.total.toLocaleString("en-US")} products`}>
-        <ApproveReady team={team} batchId={batchId} ready={batch.status === "running" ? 0 : counts.ready} />
+      <PageHead
+        title={batchTitle(batch)}
+        below={`${batch.total === 1 ? "1 product" : `${batch.total.toLocaleString("en-US")} products`}, rules “${batch.rules.name}” version ${batch.rules.version}`}
+      >
+        {batch.approveTogether && <ApproveReady team={team} batchId={batchId} ready={batch.status === "running" ? 0 : counts.ready} />}
         {mayExport && counts.approved > 0 && (
-          <a className="button" href={`${base}/export`} download>
-            Export {counts.approved.toLocaleString("en-US")} approved as CSV
-          </a>
+          <>
+            <a className="button" href={`${base}/export`} download>
+              Export {counts.approved.toLocaleString("en-US")} approved as CSV
+            </a>
+            <a className="button" href={`${base}/export?format=google`} download title="Titles and descriptions for Google Merchant Center, with AI-written text labelled as such">
+              Google product file
+            </a>
+          </>
         )}
       </PageHead>
-      <BatchProgress key={batch.status} url={`${base}/progress`} initial={{ status: batch.status, total: batch.total, counts }} />
+      <BatchProgress key={batch.status} url={`${base}/progress`} initial={{ status: batch.status, total: batch.total, counts }} kind={batch.kind} />
+      {batch.status !== "running" && (spot.drawn > 0 || spot.left > 0) && (
+        <section aria-label="Spot check" className="mb-8 flex flex-wrap items-center justify-between gap-x-8 gap-y-2 bg-paper px-4 py-3">
+          <p>
+            {spot.read > 0 ? (
+              <>
+                <strong>Spot check:</strong> {spotInWords(spot)}
+              </>
+            ) : (
+              <>
+                <strong>What does the check miss?</strong> Read a random sample of the copy that passed, and you will know.
+              </>
+            )}
+          </p>
+          <Link className="button" href={`${base}/spot-check`}>
+            {spot.next ? "Go on reading" : spot.read > 0 ? "See the spot check" : "Read a sample"}
+          </Link>
+        </section>
+      )}
       <nav aria-label="Show" className="mb-3 flex flex-wrap gap-x-6 gap-y-1">
         {tabs.map((tab) => (
           <Link
@@ -57,6 +95,7 @@ export default async function BatchPage({ params, searchParams }: PageProps<"/t/
               <th className="px-4 py-2 font-semibold">Product</th>
               <th className="px-4 py-2 font-semibold">SKU</th>
               <th className="px-4 py-2 font-semibold">Status</th>
+              <th className="px-4 py-2 font-semibold">What to look at</th>
             </tr>
           </thead>
           <tbody>
@@ -72,6 +111,7 @@ export default async function BatchPage({ params, searchParams }: PageProps<"/t/
                 <td className="px-4 py-2">
                   <Status status={row.status} />
                 </td>
+                <td className="px-4 py-2">{row.status === "flagged" && <Findings list={row.findings} />}</td>
               </tr>
             ))}
           </tbody>

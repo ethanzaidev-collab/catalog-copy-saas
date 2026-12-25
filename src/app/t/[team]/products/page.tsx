@@ -45,6 +45,9 @@ export default async function Products({ params, searchParams }: PageProps<"/t/[
           <input className="field w-64" id="search" name="search" type="search" defaultValue={search} placeholder="Name, SKU or category" />
           <button className="button">Search</button>
         </form>
+        <Link className="button" href={`/t/${team}/products/readiness`}>
+          What is missing
+        </Link>
         {mayImport && (
           <Link className="button" href={`/t/${team}/products/import`}>
             Import a file

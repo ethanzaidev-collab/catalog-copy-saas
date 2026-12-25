@@ -8,7 +8,7 @@ import { operations } from "@/server/operations";
 import { executeAsPerson, executeInTeam } from "@/server/operations/core";
 import { closeQueue } from "@/server/queue";
 import { giveUp, writeItem } from "@/server/writing";
-import { admin, buildWorld, csvFor, HONEST, itemsOf, LYING, person, startBatch, writerOf, type World } from "../support/world";
+import { admin, buildWorld, csvFor, HONEST, itemsOf, LYING, MAPPING, person, PLAIN_MAPPING, startBatch, writerOf, type World } from "../support/world";
 
 let world: World;
 beforeAll(async () => {
@@ -24,7 +24,6 @@ const item = (itemId: string) => executeInTeam(operations.getItem, owner(), worl
 const batch = (batchId: string) => executeInTeam(operations.getBatch, owner(), world.slug, { batchId });
 const code = (work: Promise<unknown>) => work.then(() => "allowed", (error: unknown) => (error instanceof OperationError ? error.code : `crash: ${String(error)}`));
 const upload = (bytes: Buffer, filename = "a.csv") => executeInTeam(operations.uploadFile, owner(), world.slug, { filename, bytes: new Uint8Array(bytes) });
-const MAPPING = { sku: 0, name: 1, category: 2, description: 5, attributes: [3, 4] };
 
 describe("import", () => {
   test("the same file twice updates the products and adds none", async () => {
@@ -161,7 +160,7 @@ describe("review", () => {
     await executeInTeam(operations.commitImport, owner(), world.slug, { importId: id, mapping: MAPPING });
     expect(await code(approve(itemId, 1))).toBe("invalid");
     const { batchId } = await item(itemId);
-    expect(await executeInTeam(operations.approveReady, owner(), world.slug, { batchId })).toEqual({ approved: 0, held: 1 });
+    expect(await executeInTeam(operations.approveReady, owner(), world.slug, { batchId })).toEqual({ approved: 0, held: 1, own: 0 });
     const { id: back } = await upload(csvFor("FLOW"));
     await executeInTeam(operations.commitImport, owner(), world.slug, { importId: back, mapping: MAPPING });
     await approve(itemId, 1);
@@ -172,14 +171,14 @@ describe("export", () => {
   test("holds approved copy only, and cells that look like formulas are defused", async () => {
     const bytes = Buffer.from("SKU,Name,Category,Material,Capacity,Description\n=1+1,Mug,Drinkware,Cork,300 ml,\n@b,Mug,Drinkware,Cork,300 ml,\n");
     const { id: importId } = await upload(bytes);
-    await executeInTeam(operations.commitImport, owner(), world.slug, { importId, mapping: MAPPING });
+    await executeInTeam(operations.commitImport, owner(), world.slug, { importId, mapping: PLAIN_MAPPING });
     const batchId = await startBatch(world.slug, owner(), importId);
     const [first, second] = await itemsOf(batchId);
     await writeItem({ teamId: world.teamId, itemId: first! }, writerOf(HONEST));
     await writeItem({ teamId: world.teamId, itemId: second! }, writerOf(LYING));
     expect(await code(executeInTeam(operations.exportBatch, owner(), world.slug, { batchId }))).toBe("invalid");
     await executeInTeam(operations.approveReady, owner(), world.slug, { batchId });
-    const { csv } = await executeInTeam(operations.exportBatch, owner(), world.slug, { batchId });
+    const { text: csv } = await executeInTeam(operations.exportBatch, owner(), world.slug, { batchId });
     const lines = csv.trim().split("\r\n");
     expect(lines).toHaveLength(2);
     expect(lines[1]).toMatch(/^"'=1\+1","Own storefront","Mug"/);

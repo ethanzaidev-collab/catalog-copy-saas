@@ -7,10 +7,10 @@
  * The interface says so wherever offline copy is shown.
  */
 import { createHash } from "node:crypto";
-import { valueKind } from "../gate/text";
+import { findTerm, valueKind, words } from "../gate/text";
 import { categoryKey } from "../gate/rules";
-import { lengthOf, type Channel, type Copy, type Field, type ProductFacts, type Segment, type Voice } from "../types";
-import type { Writer, WriteRequest } from "./types";
+import { descriptionText, lengthOf, segmentsOf, withPart, type Channel, type Copy, type Field, type ProductFacts, type Segment, type Voice } from "../types";
+import type { RewriteRequest, Writer, WriteRequest } from "./types";
 
 const PLANTED: Record<string, string[]> = {
   drinkware: ["Keeps drinks cold for 24 hours.", "Made of BPA-free material.", "Completely leak-proof."],
@@ -29,15 +29,17 @@ const PLANTED_ANYWHERE = ["Customers love it.", "Our best seller.", "Rated 4.9 s
 const OPENERS: Record<Voice["tone"], string[]> = {
   plain: ["The {name} is made for everyday use.", "The {name} is a simple choice for every day.", "A practical piece for the home: the {name}."],
   warm: ["Meet the {name}, a good friend for slow mornings.", "The {name} brings a warm touch to your day.", "Make room for the {name}."],
-  crisp: ["{name}. Simple and ready to use.", "The {name}: no extras, just what you need.", "{name}. Good looking and straightforward."],
+  crisp: ["{name}. Simple and good looking.", "The {name}, plain and simple.", "{name}. Good looking and straightforward."],
 };
-const FILLERS = ["A simple shape that suits many rooms.", "Easy to place, easy to like.", "A thoughtful gift for a friend."];
+const FILLERS = ["A simple shape that suits many rooms.", "A calm look for every day.", "A thoughtful gift for a friend."];
 
 /** A stable number from 0 to 1 for this product and purpose. */
 function draw(facts: ProductFacts, purpose: string): number {
   return createHash("sha256").update(`${facts.sku}|${facts.name}|${purpose}`).digest().readUInt32BE(0) / 2 ** 32;
 }
 const choose = <T>(list: T[], at: number): T => list[Math.min(list.length - 1, Math.floor(at * list.length))]!;
+
+const mentions = (text: string, channel: Channel, voice: Voice) => [...voice.avoid, ...channel.bannedTerms].some((term) => findTerm(words(text), term).length > 0);
 
 const lowerFirst = (text: string) => (/^[A-Z][a-z]/.test(text) ? text[0]!.toLowerCase() + text.slice(1) : text);
 const upperFirst = (text: string) => (text ? text[0]!.toUpperCase() + text.slice(1) : text);
@@ -74,8 +76,7 @@ function planted(facts: ProductFacts, rewrite: boolean): string | undefined {
 function write({ facts, channel, voice, problems }: WriteRequest): Copy {
   const name = facts.fields.find((field) => field.label === "Name")!;
   const details = facts.fields.filter((field) => field.kind === "structured" && field.label !== "Name" && field.label !== "Category");
-  const avoided = (text: string) =>
-    [...voice.avoid, ...channel.bannedTerms].some((term) => text.toLowerCase().includes(term.toLowerCase()));
+  const avoided = (text: string) => mentions(text, channel, voice);
 
   const title = titleFor(name, details, channel);
 
@@ -126,15 +127,39 @@ function titleFor(name: Field, details: Field[], channel: Channel): Segment {
     }
   }
   if (lengthOf(segment.text) > channel.title.max) {
-    const words = segment.text.split(" ");
-    while (words.length > 1 && lengthOf(words.join(" ")) > channel.title.max) words.pop();
-    segment.text = words.join(" ").replace(/[,\s]+$/, "");
+    const kept = segment.text.split(" ");
+    while (kept.length > 1 && lengthOf(kept.join(" ")) > channel.title.max) kept.pop();
+    segment.text = kept.join(" ").replace(/[,\s]+$/, "");
   }
   return segment;
+}
+
+/** Tries, in this order, a detail that is not used yet and another plain sentence, and takes the first that fits. */
+function rewrite({ facts, channel, voice, previous, path }: RewriteRequest): Segment {
+  const details = facts.fields.filter((field) => field.kind === "structured" && field.label !== "Name" && field.label !== "Category");
+  const name = facts.fields.find((field) => field.label === "Name")!;
+  const used = new Set(segmentsOf(previous).map(({ segment }) => segment.text));
+  const say = (field: Field): Segment => ({ text: sentence(field), sources: [field.id] });
+  const plain = (text: string): Segment => ({ text, sources: [] });
+  const opening = (text: string): Segment => ({ text: upperFirst(text.replace("{name}", name.value)), sources: [name.id] });
+  const candidates: Segment[] =
+    path === "title"
+      ? [titleFor(name, details, channel), ...details.toReversed().map((field) => titleFor(name, [field], channel)), { text: name.value, sources: [name.id] }]
+      : path === "description.0"
+        ? [...OPENERS[voice.tone].map(opening), ...FILLERS.map(plain)]
+        : [...details.map(say), ...FILLERS.map(plain), ...OPENERS[voice.tone].map(opening)];
+  const fits = ({ text }: Segment) => {
+    if (!text || used.has(text) || mentions(text, channel, voice)) return false;
+    if (path === "title") return lengthOf(text) <= channel.title.max;
+    if (path.startsWith("bullets")) return lengthOf(text) <= channel.bullets.maxLength;
+    return lengthOf(descriptionText(withPart(previous, path, plain(text)))) <= channel.description.max;
+  };
+  return candidates.find(fits) ?? plain("");
 }
 
 export const offlineWriter: Writer = {
   provider: "offline",
   model: "offline stand-in",
   write: async (request) => write(request),
+  rewrite: async (request) => rewrite(request),
 };

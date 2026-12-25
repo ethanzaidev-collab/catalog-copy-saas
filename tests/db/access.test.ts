@@ -9,7 +9,7 @@ import { allOperations, operations } from "@/server/operations";
 import { executeAsPerson, executeInTeam, type Caller, type PersonOperation, type TeamOperation } from "@/server/operations/core";
 import { closeQueue } from "@/server/queue";
 import { ROLES, type Role } from "@/server/schema";
-import { buildWorld, csvFor, fingerprint, HONEST, join, leave, person, type World } from "../support/world";
+import { buildWorld, csvFor, fingerprint, HONEST, join, leave, MAPPING, person, type World } from "../support/world";
 
 type Name = (typeof operations)[keyof typeof operations]["name"];
 
@@ -22,19 +22,28 @@ interface Case {
 }
 const all: Role[] = ["owner", "editor", "reviewer"];
 const writers: Role[] = ["owner", "editor"];
-const mapping = { sku: 0, name: 1, category: 2, description: 5, attributes: [3, 4] };
-const voice = { tone: "plain", avoid: [], sample: "" };
+const rules = { channel: "storefront", title: { max: 60 }, bullets: { min: 3, max: 5, maxLength: 100 }, description: { max: 500 }, tone: "plain", avoid: [], sample: "" };
 
 const TEAM_CASES: Record<string, Case> = {
   "teams.members": { roles: all, ids: false, input: () => ({}) },
+  "teams.policy": { roles: all, ids: false, input: () => ({}) },
+  "teams.setPolicy": { roles: ["owner"], ids: false, input: () => ({ approveTogether: false, secondPerson: true }) },
+  "rulesets.list": { roles: all, ids: false, input: () => ({}) },
+  "rulesets.create": { roles: writers, ids: false, input: () => ({ name: "Another set", rules }) },
+  "rulesets.update": { roles: writers, ids: true, input: (w) => ({ rulesetId: w.rulesetId, version: 1, name: "Own storefront", rules }) },
+  "rulesets.archive": { roles: writers, ids: true, input: (w) => ({ rulesetId: w.rulesetId }) },
   "imports.limits": { roles: writers, ids: false, input: () => ({}) },
   "imports.upload": { roles: writers, ids: false, input: () => ({ filename: "a.csv", bytes: new Uint8Array(csvFor("UP")) }) },
   "imports.get": { roles: writers, ids: true, input: (w) => ({ importId: w.openImportId }) },
-  "imports.commit": { roles: writers, ids: true, input: (w) => ({ importId: w.openImportId, mapping }) },
+  "imports.commit": { roles: writers, ids: true, input: (w) => ({ importId: w.openImportId, mapping: MAPPING }) },
   "imports.list": { roles: all, ids: false, input: () => ({}) },
   "products.count": { roles: writers, ids: true, input: (w) => ({ importId: w.importId }) },
   "products.list": { roles: all, ids: false, input: () => ({}) },
-  "batches.create": { roles: writers, ids: true, input: (w) => ({ channel: "storefront", voice, importId: w.importId }) },
+  "products.readiness": { roles: all, ids: true, input: (w) => ({ rulesetId: w.rulesetId, importId: w.importId }) },
+  "products.exportReadiness": { roles: all, ids: true, input: (w) => ({ rulesetId: w.rulesetId, importId: w.importId }) },
+  "facts.confirm": { roles: writers, ids: true, input: (w) => ({ productId: w.productId, label: "Finish", value: "Matt", note: "seen on the sample" }) },
+  "facts.withdraw": { roles: writers, ids: true, input: (w) => ({ productId: w.productId, factId: "c1" }) },
+  "batches.create": { roles: writers, ids: true, input: (w) => ({ kind: "write", rulesetId: w.rulesetId, importId: w.importId }) },
   "batches.list": { roles: all, ids: false, input: () => ({}) },
   "batches.get": { roles: all, ids: true, input: (w) => ({ batchId: w.batchId }) },
   "batches.export": { roles: writers, ids: true, input: (w) => ({ batchId: w.batchId }) },
@@ -43,7 +52,13 @@ const TEAM_CASES: Record<string, Case> = {
   "items.approve": { roles: all, ids: true, input: (w) => ({ itemId: w.readyItem, version: 1 }) },
   "items.approveReady": { roles: all, ids: true, input: (w) => ({ batchId: w.batchId }) },
   "items.edit": { roles: all, ids: true, input: (w) => ({ itemId: w.readyItem, version: 1, copy: HONEST }) },
+  "items.rewrite": { roles: all, ids: true, input: (w) => ({ itemId: w.readyItem, version: 1, path: "description.0" }) },
   "items.reject": { roles: all, ids: true, input: (w) => ({ itemId: w.readyItem, version: 1 }) },
+  "spotChecks.get": { roles: all, ids: true, input: (w) => ({ batchId: w.batchId }) },
+  "spotChecks.draw": { roles: all, ids: true, input: (w) => ({ batchId: w.batchId, count: 5 }) },
+  "spotChecks.answer": { roles: all, ids: true, input: (w) => ({ checkId: w.spotCheckId, result: "fine" }) },
+  "record.list": { roles: ["owner"], ids: false, input: () => ({}) },
+  "record.export": { roles: ["owner"], ids: false, input: () => ({}) },
 };
 const PERSON_CASES: Record<string, () => unknown> = {
   "account.me": () => ({}),
@@ -109,7 +124,7 @@ describe.each(teamOperations.map((operation) => [operation.name, operation] as c
       },
     );
     // Lists and counts may answer, but only with nothing.
-    expect(["not_found", "invalid", "[]", '{"total":0}']).toContain(outcome);
+    expect(["not_found", "invalid", "[]", '{"total":0,"withCopy":0}']).toContain(outcome);
     expect(await fingerprint(victim.teamId)).toBe(before);
   });
 

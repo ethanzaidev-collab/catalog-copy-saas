@@ -1,7 +1,8 @@
 /** The tables as Drizzle sees them. db/migrations is the source of truth; tests/db/schema.test.ts compares the two. */
-import { bigint, integer, jsonb, pgSchema, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { bigint, boolean, integer, jsonb, pgSchema, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import type { ImportReport, Mapping } from "@/core/csv/read";
-import type { Copy, Field, Report, Voice } from "@/core/types";
+import type { RuleSet } from "@/core/ruleset";
+import type { Copy, Field, Report } from "@/core/types";
 
 const app = pgSchema("app");
 const auth = pgSchema("auth");
@@ -11,6 +12,19 @@ export const ROLES = ["owner", "editor", "reviewer"] as const;
 export type Role = (typeof ROLES)[number];
 export type ItemStatus = "queued" | "generating" | "ready" | "flagged" | "approved" | "rejected" | "failed";
 export type BatchStatus = "running" | "paused" | "finished";
+/** "write": a model writes new copy. "check": the shop's own copy goes through the same check, no model involved. */
+export type BatchKind = "write" | "check";
+export type Author = "model" | "person" | "file";
+
+/** A fact that is not in the shop's file, with the name of the person who stands behind it. */
+export interface ConfirmedFact {
+  id: string;
+  label: string;
+  value: string;
+  note: string;
+  by: string;
+  at: string;
+}
 
 /** Only the three columns the app's role may read. */
 export const people = auth.table("user", {
@@ -24,6 +38,8 @@ export const teams = app.table("teams", {
   slug: text("slug").notNull(),
   name: text("name").notNull(),
   createdAt: at("created_at").notNull().defaultNow(),
+  approveTogether: boolean("approve_together").notNull().default(true),
+  secondPerson: boolean("second_person").notNull().default(false),
 });
 
 export const memberships = app.table(
@@ -60,14 +76,39 @@ export const products = app.table("products", {
   name: text("name").notNull(),
   category: text("category").notNull().default(""),
   fields: jsonb("fields").$type<Field[]>().notNull(),
+  currentCopy: jsonb("current_copy").$type<Copy>(),
+  confirmed: jsonb("confirmed").$type<ConfirmedFact[]>().notNull().default([]),
   updatedAt: at("updated_at").notNull().defaultNow(),
 });
+
+export const rulesets = app.table("rulesets", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  teamId: uuid("team_id").notNull(),
+  name: text("name").notNull(),
+  latestVersion: integer("latest_version").notNull().default(1),
+  archivedAt: at("archived_at"),
+  createdAt: at("created_at").notNull().defaultNow(),
+});
+
+export const rulesetVersions = app.table(
+  "ruleset_versions",
+  {
+    teamId: uuid("team_id").notNull(),
+    rulesetId: uuid("ruleset_id").notNull(),
+    version: integer("version").notNull(),
+    rules: jsonb("rules").$type<RuleSet>().notNull(),
+    createdBy: text("created_by"),
+    createdAt: at("created_at").notNull().defaultNow(),
+  },
+  (table) => [primaryKey({ columns: [table.rulesetId, table.version] })],
+);
 
 export const batches = app.table("batches", {
   id: uuid("id").primaryKey().defaultRandom(),
   teamId: uuid("team_id").notNull(),
-  channel: text("channel").notNull(),
-  voice: jsonb("voice").$type<Voice>().notNull(),
+  kind: text("kind").$type<BatchKind>().notNull().default("write"),
+  rulesetId: uuid("ruleset_id").notNull(),
+  rulesetVersion: integer("ruleset_version").notNull(),
   status: text("status").$type<BatchStatus>().notNull().default("running"),
   total: integer("total").notNull(),
   createdBy: text("created_by").notNull(),
@@ -84,6 +125,7 @@ export const items = app.table("items", {
   status: text("status").$type<ItemStatus>().notNull().default("queued"),
   latestVersion: integer("latest_version").notNull().default(0),
   error: text("error"),
+  findings: jsonb("findings").$type<string[]>().notNull().default([]),
   updatedAt: at("updated_at").notNull().defaultNow(),
 });
 
@@ -94,7 +136,7 @@ export const drafts = app.table("drafts", {
   version: integer("version").notNull(),
   copy: jsonb("copy").$type<Copy>().notNull(),
   report: jsonb("report").$type<Report>().notNull(),
-  author: text("author").$type<"model" | "person">().notNull(),
+  author: text("author").$type<Author>().notNull(),
   model: text("model"),
   createdBy: text("created_by"),
   createdAt: at("created_at").notNull().defaultNow(),
@@ -109,6 +151,21 @@ export const decisions = app.table("decisions", {
   userId: text("user_id").notNull(),
   note: text("note"),
   createdAt: at("created_at").notNull().defaultNow(),
+});
+
+export const spotChecks = app.table("spot_checks", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  teamId: uuid("team_id").notNull(),
+  batchId: uuid("batch_id").notNull(),
+  itemId: uuid("item_id").notNull(),
+  draftId: uuid("draft_id").notNull(),
+  result: text("result").$type<"fine" | "missed">(),
+  sentence: text("sentence"),
+  reason: text("reason"),
+  drawnBy: text("drawn_by").notNull(),
+  drawnAt: at("drawn_at").notNull().defaultNow(),
+  checkedBy: text("checked_by"),
+  checkedAt: at("checked_at"),
 });
 
 export const auditEvents = app.table("audit_events", {

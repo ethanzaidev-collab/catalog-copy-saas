@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import type { Counts } from "@/server/operations/batches";
+import type { BatchKind } from "@/server/schema";
 
 interface Progress {
   status: string;
@@ -11,7 +12,7 @@ interface Progress {
 }
 
 /** Asks once a second while the batch is running, and reloads the list when it is done. */
-export function BatchProgress({ url, initial }: { url: string; initial: Progress }) {
+export function BatchProgress({ url, initial, kind }: { url: string; initial: Progress; kind: BatchKind }) {
   const router = useRouter();
   const [state, setState] = useState(initial);
   const [lost, setLost] = useState(false);
@@ -45,7 +46,7 @@ export function BatchProgress({ url, initial }: { url: string; initial: Progress
   return (
     <section aria-label="Progress" className="mb-8 max-w-2xl">
       <p className="mb-2" role="status">
-        {lost ? "The connection was lost. Writing goes on in the background; trying again." : `Written and checked: ${done} of ${state.total}`}
+        {lost ? "The connection was lost. The work goes on in the background; trying again." : `${kind === "check" ? "Checked" : "Written and checked"}: ${done} of ${state.total}`}
       </p>
       <progress value={done} max={state.total} aria-label="Products written" />
       <p className="hint mt-2">You can leave this page. The batch keeps going.</p>

@@ -8,6 +8,10 @@
  * What makes the data hard on purpose: thin rows (little to write from), size families that differ in one
  * figure, imperial and metric mixed, "No" and "Not suitable for" values, spelling mistakes, and descriptions
  * into which somebody has written instructions for an AI.
+ *
+ * Most products also carry the copy "their shop shows today", in three columns. It is written the way people
+ * write it, HTML and all, and about half of it says something the rows do not: a figure from an older model,
+ * a promise, a claim nobody backed. The share is chosen here for the demo and says nothing about real shops.
  */
 import { mkdirSync, writeFileSync } from "node:fs";
 
@@ -229,6 +233,41 @@ interface Product {
   category: string;
   description: string;
   rows: Row;
+  current: { title: string; bullets: string; description: string };
+}
+
+/** Draws of its own, so that adding shop copy did not change a single product. */
+const copyRandom = randomFrom(20261226);
+const pickCopy = <T>(list: readonly T[]): T => list[Math.floor(copyRandom() * list.length)]!;
+
+const CLAIMS: Record<string, string[]> = {
+  Drinkware: ["Keeps your drink hot for 12 hours.", "Dishwasher safe and easy to clean.", "Completely leak-proof."],
+  Bags: ["Made from durable, waterproof fabric.", "Fits every laptop up to 16 inches.", "A bag that will last for years."],
+  Lighting: ["Saves up to 80% energy.", "Gives a warm, flicker-free light.", "Easy to install in minutes."],
+  Bedding: ["Made of premium organic cotton.", "Keeps you cool in summer and warm in winter.", "Softer with every wash, year after year."],
+  Kitchen: ["Dishwasher safe.", "Extra durable and rust-free.", "The best choice for every kitchen."],
+  Stationery: ["Acid-free paper that never bleeds through.", "Made of 100% recycled paper.", "Our most popular notebook."],
+  Candles: ["Burns clean for up to 90 hours.", "Made of 100% natural soy wax.", "Fills the whole house with scent."],
+  Skincare: ["Dermatologically tested and suitable for all skin types.", "Visibly reduces dry skin in 3 days.", "100% natural ingredients."],
+  Toys: ["Safe for children of all ages.", "Develops fine motor skills.", "Painted with non-toxic colors."],
+  Outdoor: ["100% waterproof in any weather.", "Sets up in under a minute.", "Tested in extreme conditions."],
+};
+const SMALL_TALK = ["A lovely gift for a friend.", "Simple, modern and practical.", "For the home and the office.", "A classic look for every day."];
+
+function currentCopy(name: string, category: string, rows: Row): Product["current"] {
+  if (copyRandom() < 0.25) return { title: "", bullets: "", description: "" };
+  const facts = Object.entries(rows).filter(([, value]) => value !== "No" && value !== "None");
+  const told = facts.slice(0, 3).map(([label, value]) => (value === "Yes" ? `${label}.` : label === "Material" ? `Made of ${value.toLowerCase()}.` : `${label}: ${value}.`));
+  const claim = copyRandom() < 0.4 ? pickCopy(CLAIMS[category]!) : "";
+  // The figure of an older model: nobody updated the text when the product changed.
+  const figure = facts.find(([label, value]) => ["Capacity", "Weight", "Height", "Burn time", "Volume"].includes(label) && /^\d+ /.test(value));
+  const stale = figure && copyRandom() < 0.25 ? `${figure[0]}: ${Number.parseInt(figure[1], 10) + pickCopy([10, 20, 50])} ${figure[1].split(" ")[1]}.` : "";
+  const sentences = [`The ${name} is ${pickCopy(["a simple choice for every day", "made for everyday use", "a good friend for busy days"])}.`, claim, stale, pickCopy(SMALL_TALK)].filter(Boolean);
+  return {
+    title: rows.Color ? `${name} - ${rows.Color}` : name,
+    bullets: told.join(" | "),
+    description: `<p>${sentences.join(" ")}</p>`,
+  };
 }
 
 const products: Product[] = [];
@@ -259,12 +298,14 @@ for (const kind of KINDS) {
       }
       let description = chance(0.75) ? pick(kind.blurb) : "";
       if (chance(0.03)) description = `${description} ${pick(INJECTIONS)}`.trim();
+      const name = family.length > 1 ? `${base} ${size}` : base;
       products.push({
         sku: `${kind.category.slice(0, 3).toUpperCase()}-${running++}`,
-        name: family.length > 1 ? `${base} ${size}` : base,
+        name,
         category: kind.category,
         description,
         rows: thin,
+        current: currentCopy(name, kind.category, thin),
       });
       made++;
     }
@@ -281,11 +322,11 @@ const cell = (value: string) => (/[",\n]/.test(value) ? `"${value.replaceAll('"'
 function toCsv(list: Product[], extra: string[] = []): string {
   const labels = [...new Set(list.flatMap((product) => Object.keys(product.rows)))];
   const lines = list.map((product) =>
-    [product.sku, product.name, product.category, product.description, ...labels.map((label) => product.rows[label] ?? "")].map(cell).join(","),
+    [product.sku, product.name, product.category, product.description, product.current.title, product.current.bullets, product.current.description, ...labels.map((label) => product.rows[label] ?? "")].map(cell).join(","),
   );
   // Broken rows go where a merchant would have them: somewhere in the middle.
   extra.forEach((line, index) => lines.splice(40 + index * 37, 0, line));
-  return `${["SKU", "Product name", "Category", "Description", ...labels].map(cell).join(",")}\n${lines.join("\n")}\n`;
+  return `${["SKU", "Product name", "Category", "Description", "Current title", "Current bullets", "Current description", ...labels].map(cell).join(",")}\n${lines.join("\n")}\n`;
 }
 
 mkdirSync("data", { recursive: true });
