@@ -18,7 +18,8 @@ interface Message {
   at: string;
 }
 
-const HOST = "127.0.0.1";
+/** Inside a container only: there the port is published to this machine and nowhere else (deploy/compose.yaml). */
+const HOST = process.env.STANDIN_BIND ?? "127.0.0.1";
 const smtpPort = Number(process.env.MAILBOX_SMTP_PORT ?? 8252);
 const httpPort = Number(process.env.MAILBOX_HTTP_PORT ?? 8253);
 const messages: Message[] = [];
@@ -65,7 +66,7 @@ ${messages.map((mail) => `<article><h2>${escapeHtml(mail.subject)}</h2><small>To
 </main></html>`;
 
 const web = createServer((request, response) => {
-  const url = new URL(request.url ?? "/", `http://${HOST}`);
+  const url = new URL(request.url ?? "/", "http://mailbox");
   if (url.pathname === "/messages.json") {
     const to = url.searchParams.get("to")?.toLowerCase();
     const found = messages.filter((mail) => !to || mail.to.some((address) => address.toLowerCase() === to));

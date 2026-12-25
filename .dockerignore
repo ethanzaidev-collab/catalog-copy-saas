@@ -1,0 +1,16 @@
+# An allow list would be shorter, but Next.js reads files from many places; what must never get in is named here.
+.env
+.env.*
+.git
+.github
+.data
+.next
+node_modules
+dist
+deploy
+tests
+docs
+test-results
+playwright-report
+*.md
+*.tsbuildinfo

@@ -1,0 +1,139 @@
+# The production image with its database. Run it from this folder's parent:
+#   npm run deploy:env                                                 writes deploy/.env with random secrets
+#   docker compose -f deploy/compose.yaml --profile demo up -d --build
+#
+# The profile "demo" adds the stand-ins for mail, payments and the shop, reachable from this machine only. To run it
+# for real, leave the profile out and set a mail server, a Stripe test key and a public APP_URL in deploy/.env.
+# Every port is bound to 127.0.0.1: put a reverse proxy with TLS in front, and nothing else in reach.
+name: catalog-copy-saas-deploy
+
+x-app: &app
+  image: catalog-copy-saas:local
+  restart: unless-stopped
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  networks: [inside, outside]
+  environment: &settings
+    APP_URL: ${APP_URL:-http://localhost:8250}
+    BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?run npm run deploy:env first}
+    DATABASE_URL: postgresql://factseam_app:${APP_DB_PASSWORD:?}@db:5432/factseam
+    AUTH_DATABASE_URL: postgresql://factseam_auth:${AUTH_DB_PASSWORD:?}@db:5432/factseam
+    OPERATOR_DATABASE_URL: postgresql://factseam_operator:${OPERATOR_DB_PASSWORD:?}@db:5432/factseam
+    OPERATOR_EMAILS: ${OPERATOR_EMAILS:-}
+    SMTP_HOST: ${SMTP_HOST:-mailbox}
+    SMTP_PORT: ${SMTP_PORT:-8252}
+    SMTP_ALLOW_REMOTE: "1"
+    MAIL_FROM: ${MAIL_FROM:-Factseam <no-reply@factseam.example>}
+    LLM_PROVIDER: ${LLM_PROVIDER:-}
+    ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-}
+    OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+    OPENAI_MODEL: ${OPENAI_MODEL:-}
+    SECOND_READER: ${SECOND_READER:-auto}
+    SECOND_READER_MODEL: ${SECOND_READER_MODEL:-}
+    STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+    STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:?}
+    PAYMENTS_STANDIN_URL: http://payments:8254
+    SHOP_URL: http://shop:8255
+    SHOP_TOKEN: ${SHOP_TOKEN:-local-shop}
+
+services:
+  db:
+    image: postgres:17
+    container_name: catalog-copy-saas-deploy-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      POSTGRES_DB: factseam
+    volumes: [pgdata:/var/lib/postgresql/data]
+    networks: [inside]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d factseam"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  # Runs once per start and ends. The administrator's password is given to this container and to no other.
+  migrate:
+    <<: *app
+    build: ..
+    container_name: catalog-copy-saas-deploy-migrate
+    command: [node, dist/migrate.mjs]
+    restart: "no"
+    networks: [inside]
+    environment:
+      DATABASE_ADMIN_URL: postgresql://postgres:${POSTGRES_PASSWORD:?}@db:5432/factseam
+      DATABASE_URL: postgresql://factseam_app:${APP_DB_PASSWORD:?}@db:5432/factseam
+      AUTH_DATABASE_URL: postgresql://factseam_auth:${AUTH_DB_PASSWORD:?}@db:5432/factseam
+      OPERATOR_DATABASE_URL: postgresql://factseam_operator:${OPERATOR_DB_PASSWORD:?}@db:5432/factseam
+    depends_on:
+      db: { condition: service_healthy }
+
+  web:
+    <<: *app
+    container_name: catalog-copy-saas-deploy-web
+    ports: ["127.0.0.1:8250:3000"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:3000/sign-in').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
+
+  worker:
+    <<: *app
+    command: [node, dist/worker.mjs]
+    # Longer than the worker gives the jobs it is working on.
+    stop_grace_period: 30s
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  mailbox:
+    <<: *app
+    container_name: catalog-copy-saas-deploy-mailbox
+    profiles: [demo]
+    command: [node, dist/mailbox.mjs]
+    ports: ["127.0.0.1:8253:8253"]
+    environment: { STANDIN_BIND: 0.0.0.0 }
+
+  payments:
+    <<: *app
+    container_name: catalog-copy-saas-deploy-payments
+    profiles: [demo]
+    command: [node, dist/payments.mjs]
+    ports: ["127.0.0.1:8254:8254"]
+    environment:
+      <<: *settings
+      STANDIN_BIND: 0.0.0.0
+      PAYMENTS_PUBLIC_URL: http://localhost:8254
+      PAYMENTS_WEBHOOK_URL: http://web:3000/api/webhooks/payments
+      PAYMENTS_FILE: /data/payments.json
+    volumes: [payments:/data]
+
+  shop:
+    <<: *app
+    container_name: catalog-copy-saas-deploy-shop
+    profiles: [demo]
+    command: [node, dist/shop.mjs]
+    ports: ["127.0.0.1:8255:8255"]
+    environment:
+      <<: *settings
+      STANDIN_BIND: 0.0.0.0
+
+volumes:
+  pgdata:
+    name: catalog-copy-saas-deploy-pgdata
+  payments:
+    name: catalog-copy-saas-deploy-payments
+
+networks:
+  # No way out of this one, and none in: the database is reached by the app's own containers only.
+  inside:
+    name: catalog-copy-saas-deploy-inside
+    internal: true
+  outside:
+    name: catalog-copy-saas-deploy-outside

@@ -13,6 +13,7 @@ __pycache__/
 
 # Build output and local state
 .next/
+dist/
 next-env.d.ts
 *.tsbuildinfo
 test-results/

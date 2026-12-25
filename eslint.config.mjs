@@ -6,5 +6,5 @@ export default defineConfig([
   ...next,
   ...typescript,
   { rules: { "no-console": "off", "@typescript-eslint/no-explicit-any": "error", eqeqeq: "error" } },
-  globalIgnores([".next/**", "node_modules/**", "next-env.d.ts", "playwright-report/**", "test-results/**", ".data/**"]),
+  globalIgnores([".next/**", "node_modules/**", "next-env.d.ts", "playwright-report/**", "test-results/**", ".data/**", "dist/**"]),
 ]);
