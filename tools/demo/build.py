@@ -10,7 +10,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw
 
 take, out = Path(sys.argv[1]), Path(sys.argv[2])
-FPS, CARD, FADE = 30, 6.5, 0.5  # frames a second; seconds of end card; its fade
+FPS, CARD, FADE = 30, 6.0, 0.5  # frames a second; seconds of end card; its fade
 data = json.loads((take / "take.json").read_text())
 frames, scale, strip_height = data["frames"], data["scale"], data["strip"]
 start, end = frames[0]["t"], frames[-1]["t"]

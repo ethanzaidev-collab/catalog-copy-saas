@@ -4,7 +4,15 @@ A multi-tenant SaaS that writes product copy for online shops and checks every s
 
 *This is a personal demo project on synthetic data. The shops, people and products in it are invented.*
 
-> Work in progress: screenshots and a video are still to come. Everything below runs today.
+## Demo
+
+**[Watch the demo (1 min 54 s)](docs/demo.mp4).** A script drives the real app from sign-up to the operator's page. The new copy in it was written by GPT-6.2 Sol through a ChatGPT plan. Nothing is staged; the only cut is that waiting for the model runs faster. [What it shows, and how its numbers were checked](docs/demo_video_script.md).
+
+[![A product's copy next to its data: two statements the data does not back are marked in red](docs/images/review.png)](docs/demo.mp4)
+
+| | |
+|---|---|
+| ![Pointing at a statement draws a thread to the row it comes from](docs/images/threads.png) | ![A batch of twelve new products, all through the check](docs/images/batch.png) |
 
 **Measured on 110 products held out for one blind run,** with Claude Sonnet 5.6 as the writer: with an ordinary short prompt, 25 of 110 texts said something the product data does not say, 36 sentences in all, and the check stopped 35 of them. With the app's own prompt it was 0 of 110, and 108 went through without a person. The price: a fifth of the fine sentences in ordinary marketing copy is stopped too. [Method, tables and limits](#results).
 
@@ -129,7 +137,7 @@ Every setting is explained in [.env.example](.env.example). To let a real model 
 
 To use Stripe's test mode, set `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET`, run `npm run payments:setup` once, and send the event types `v1.customer.subscription.created`, `.updated` and `.deleted` as thin events to `/api/webhooks/payments`.
 
-**With your ChatGPT plan instead of a key.** `npm run plan login` opens OpenAI's [Sign in with ChatGPT](https://developers.openai.com/siwc/token-sharing-open-source) for open-source apps, and after `npm run build`, `npm run plan start` runs the app with that plan as the writer. This is a tool next to the app, in `tools/chatgpt-plan`, and neither a setting of it nor part of the container image: under [OpenAI's terms](https://openai.com/policies/sign-in-with-chatgpt-terms/) a plan may only serve the person who signed in, and an app with many teams needs an API key. The sign-in is kept in `.data/chatgpt-plan.json`, readable by you only. `npm run plan logout` ends it. Its tests run against a stand-in built from OpenAI's published contract.
+**With your ChatGPT plan instead of a key.** `npm run plan login` opens OpenAI's [Sign in with ChatGPT](https://developers.openai.com/siwc/token-sharing-open-source) for open-source apps, and after `npm run build`, `npm run plan start` runs the app with that plan as the writer. This is a tool next to the app, in `tools/chatgpt-plan`, and neither a setting of it nor part of the container image: under [OpenAI's terms](https://openai.com/policies/sign-in-with-chatgpt-terms/) a plan may only serve the person who signed in, and an app with many teams needs an API key. The sign-in is kept in `.data/chatgpt-plan.json`, readable by you only. `npm run plan logout` ends it. Its tests run against a stand-in built from OpenAI's published contract; with a real account it has written the copy of the demo video, about sixty requests, and nothing more.
 
 ## Tests
 

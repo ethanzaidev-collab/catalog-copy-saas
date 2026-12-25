@@ -239,10 +239,18 @@ async def story(browser):
         await page.get_by_text("One part is being written again").wait_for(state="hidden", timeout=120_000)
     await rest(2.2)
     notes["old copy"] = {"sku": old, "left to look at": await findings.count(), "url": page.url}
+    if await findings.count():
+        # A real second reader gets the whole text again, and may object to a sentence the rules let through.
+        by_reader = await findings.first.get_by_text("second reader objected").count()
+        say("The <b>second reader</b> objects to another sentence. Remove it, then approve." if by_reader else "What is still marked can be <b>removed</b>. Then the copy can be approved.")
+        await rest(2.2)
+        while count := await findings.count():
+            await mara.click(findings.first.get_by_role("button", name=re.compile("^Remove")))
+            await page.wait_for_function("(n) => document.querySelectorAll('[role=group][aria-label^=\"Needs a look\"]').length < n", arg=count)
+            await rest(1.0)
     await rest(0.8)
-    if not await findings.count():
-        await mara.click(button(re.compile("^Approve")))
-        await page.wait_for_url(lambda url: url != notes["old copy"]["url"])
+    await mara.click(button(re.compile("^Approve")))
+    await page.wait_for_url(lambda url: url != notes["old copy"]["url"])
 
     # 6. House rules.
     say("Each team sets its own rules per channel: <b>tone, limits, words to avoid</b>")
@@ -328,7 +336,7 @@ async def story(browser):
     await noor.on_air()
     await rest(0.4)
     await noor.page.goto(batch)
-    await rest(2.8)
+    await rest(2.4)
     say("Mara invites her as a reviewer, by address: <b>only that mailbox can accept</b>")
     await page.goto(f"{home}/members")
     await mara.on_air()

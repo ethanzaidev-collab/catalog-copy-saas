@@ -35,7 +35,7 @@ export function Timeline({ item, mayRestore, onRestore }: { item: Item; mayResto
             );
           }
           const earlier = versions.find((other) => other.version === version.version - 1);
-          const author = version.author === "person" ? `${version.by || "A former member"} edited this copy` : version.author === "file" ? "Taken from the shop’s file" : `Written by the ${version.model}`;
+          const author = version.author === "person" ? `${version.by || "A former member"} edited this copy` : version.author === "file" ? "Taken from the shop’s file" : `Written by ${/^offline/.test(version.model ?? "") ? "the " : ""}${version.model}`;
           return (
             <li key={key}>
               <span className="hint"><When at={at} as="minute" /></span> {author}, version {version.version}.
