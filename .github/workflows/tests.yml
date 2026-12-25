@@ -1,0 +1,59 @@
+name: tests
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: [22, 24]
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: ci_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      # A throwaway database that exists for the length of this job.
+      DATABASE_ADMIN_URL: postgresql://postgres:ci_only@localhost:5432/postgres
+      DATABASE_URL: postgresql://factseam_app:ci_app@localhost:5432/postgres
+      AUTH_DATABASE_URL: postgresql://factseam_auth:ci_auth@localhost:5432/postgres
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: npm
+      - run: npm ci
+      - name: Lint
+        run: npm run lint
+      - name: Types
+        run: npm run typecheck
+      - name: Unit tests and PostgreSQL tests
+        run: npm test
+      - name: Browser for the end-to-end tests
+        run: npx playwright install --with-deps chromium
+      - name: Build and end-to-end tests
+        run: npm run test:e2e
+      - uses: actions/upload-artifact@v6
+        if: failure()
+        with:
+          name: playwright-${{ matrix.node-version }}
+          path: |
+            playwright-report
+            test-results
