@@ -8,7 +8,7 @@ import { buildWorld, fingerprint, type World } from "../support/world";
 let mine: World;
 let theirs: World;
 let app: Client;
-const TABLES = ["teams", "memberships", "imports", "products", "batches", "items", "drafts", "decisions", "audit_events", "rulesets", "ruleset_versions", "spot_checks"];
+const TABLES = ["teams", "memberships", "imports", "products", "batches", "items", "drafts", "decisions", "audit_events", "rulesets", "ruleset_versions", "spot_checks", "subscriptions", "usage_periods", "credits", "invitations", "deliveries", "api_keys"];
 
 beforeAll(async () => {
   mine = await buildWorld("MINE");
@@ -85,7 +85,7 @@ test("sessions, tokens and other people are out of reach", async () => {
     await expect(as({ person: mine.people.owner.userId }, () => app.query(`select * from auth."${table}"`)), table).rejects.toThrow(/permission denied/);
   }
   const seen = await as({ team: mine.teamId, person: mine.people.owner.userId }, () => app.query<{ id: string }>(`select id from auth."user"`));
-  expect(seen.rows.map((row) => row.id).sort()).toEqual(Object.values(mine.people).map((caller) => caller.userId).sort());
+  expect(seen.rows.map((row) => row.id).sort()).toEqual([...Object.values(mine.people), mine.coOwner].map((caller) => caller.userId).sort());
 });
 
 test("the setting ends with the transaction", async () => {

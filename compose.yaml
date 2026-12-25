@@ -19,6 +19,14 @@ services:
       timeout: 3s
       retries: 30
 
+  # Only for `npm run test:contract`: docker compose --profile contract up -d stripe-mock
+  stripe-mock:
+    image: stripe/stripe-mock:v0.206.0
+    container_name: catalog-copy-saas-stripe-mock
+    profiles: [contract]
+    ports:
+      - "127.0.0.1:8256:12111"
+
 volumes:
   pgdata:
     name: catalog-copy-saas-pgdata

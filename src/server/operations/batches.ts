@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, count, desc, eq, exists, inArray, isNotNull, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, exists, inArray, isNotNull, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { findChannel } from "@/core/channels";
 import { feedProblem, googleFeed } from "@/core/csv/feed";
@@ -7,10 +7,15 @@ import { toCsv } from "@/core/csv/write";
 import { aiWritten } from "@/core/origin";
 import { readiness } from "@/core/readiness";
 import { descriptionText } from "@/core/types";
+import { enqueueQueued } from "../billing";
 import { factsOf, itsRules, rulesFor } from "../checking";
+import { usageOf } from "../credits";
+import type { Tx } from "../db";
 import { OperationError } from "../errors";
-import { enqueueWriting } from "../queue";
-import { batches, drafts, items, products, rulesets, rulesetVersions, type ItemStatus } from "../schema";
+import { limitInTeam } from "../limits";
+import { enqueueDeliveries, enqueueWriting } from "../queue";
+import { batches, deliveries, drafts, items, products, rulesets, rulesetVersions, type ItemStatus } from "../schema";
+import { finishBatchIfDone } from "../writing";
 import { EDITOR, EVERYONE, gone, teamOperation, uuid, type TeamContext } from "./core";
 import { currentRules } from "./rulesets";
 
@@ -27,6 +32,7 @@ export const createBatch = teamOperation({
     readyOnly: z.boolean().default(false),
   }),
   run: async ({ tx, team, userId, audit }, input) => {
+    await limitInTeam(tx, "batch", team.id, 30, 3600, "This team has started 30 batches in the last hour. Wait a while before you start another.");
     const set = await currentRules(tx, team.id, input.rulesetId);
     const { channel } = rulesFor(set.rules);
     const found = await tx
@@ -81,8 +87,8 @@ const its = eq(rulesets.id, batches.rulesetId);
 const columns = { batch: batches, rulesetName: rulesets.name, rules: rulesetVersions.rules };
 
 function summary({ batch, rulesetName, rules }: { batch: typeof batches.$inferSelect; rulesetName: string; rules: typeof rulesetVersions.$inferSelect["rules"] }) {
-  const { id, kind, status, total, createdAt, rulesetVersion } = batch;
-  return { id, kind, status, total, createdAt, channel: channelName(rules.channel), rules: { name: rulesetName, version: rulesetVersion } };
+  const { id, kind, status, pauseReason, total, createdAt, rulesetVersion } = batch;
+  return { id, kind, status, pauseReason, total, createdAt, channel: channelName(rules.channel), rules: { name: rulesetName, version: rulesetVersion } };
 }
 
 export const listBatches = teamOperation({
@@ -139,8 +145,11 @@ export const getBatch = teamOperation({
   input: z.strictObject({ batchId: uuid }),
   run: async (context, { batchId }) => {
     const found = await one(context, batchId);
-    const { approveTogether } = context.team;
-    return { ...summary(found), approveTogether, counts: (await countByStatus(context.tx, context.team.id, [batchId])).get(batchId) ?? emptyCounts() };
+    const { tx, team } = context;
+    const sent = await tx.select({ state: deliveries.state, value: count() }).from(deliveries).where(and(eq(deliveries.teamId, team.id), eq(deliveries.batchId, batchId))).groupBy(deliveries.state);
+    const delivered = { waiting: 0, sent: 0, failed: 0, ...Object.fromEntries(sent.map((row) => [row.state, row.value])) };
+    const { approveTogether } = team;
+    return { ...summary(found), approveTogether, delivered, creditsLeft: (await usageOf(tx, team.id)).left, counts: (await countByStatus(context.tx, context.team.id, [batchId])).get(batchId) ?? emptyCounts() };
   },
 });
 
@@ -183,5 +192,97 @@ export const exportBatch = teamOperation({
       ]),
     ]);
     return { filename: `${filename}.csv`, type: "text/csv", text };
+  },
+});
+
+async function locked({ tx, team }: TeamContext, batchId: string) {
+  const [found] = await tx.select().from(batches).where(and(eq(batches.teamId, team.id), eq(batches.id, batchId))).for("update");
+  if (!found) throw gone();
+  return found;
+}
+
+export const pauseBatch = teamOperation({
+  name: "batches.pause",
+  roles: EDITOR,
+  input: z.strictObject({ batchId: uuid }),
+  run: async (context, { batchId }) => {
+    const { status } = await locked(context, batchId);
+    if (status !== "running") throw new OperationError("conflict", "This batch is not running.");
+    await context.tx.update(batches).set({ status: "paused", pauseReason: "person" }).where(eq(batches.id, batchId));
+    await context.audit("batch.paused", batchId);
+    return { status: "paused" as const };
+  },
+});
+
+export const resumeBatch = teamOperation({
+  name: "batches.resume",
+  roles: EDITOR,
+  input: z.strictObject({ batchId: uuid }),
+  run: async (context, { batchId }) => {
+    const { tx, team } = context;
+    const { status, kind } = await locked(context, batchId);
+    if (status !== "paused") throw new OperationError("conflict", "This batch is not paused.");
+    if (kind === "write" && (await usageOf(tx, team.id)).left <= 0) throw new OperationError("invalid", "This month’s credits are used up. The batch goes on by itself when there are new ones.");
+    await tx.update(batches).set({ status: "running", pauseReason: null }).where(eq(batches.id, batchId));
+    await enqueueQueued(tx, team.id, batchId);
+    await finishBatchIfDone(tx, batchId);
+    await context.audit("batch.resumed", batchId);
+    return { status: "running" as const };
+  },
+});
+
+/** Puts everything that failed back in line. Failing gave the credits back, so writing again costs them again. */
+export async function writeFailedAgain(tx: Tx, teamId: string, batchId: string): Promise<number> {
+  const again = await tx
+    .update(items)
+    .set({ status: "queued", error: null, updatedAt: sql`now()` })
+    .where(and(eq(items.teamId, teamId), eq(items.batchId, batchId), eq(items.status, "failed")))
+    .returning({ itemId: items.id });
+  if (again.length === 0) return 0;
+  await tx.update(batches).set({ status: "running", finishedAt: null }).where(and(eq(batches.teamId, teamId), eq(batches.id, batchId), ne(batches.status, "paused")));
+  await enqueueWriting(tx, again.map(({ itemId }) => ({ teamId, itemId })));
+  return again.length;
+}
+
+export const retryBatch = teamOperation({
+  name: "batches.retry",
+  roles: EDITOR,
+  input: z.strictObject({ batchId: uuid }),
+  run: async (context, { batchId }) => {
+    await locked(context, batchId);
+    const again = await writeFailedAgain(context.tx, context.team.id, batchId);
+    if (again === 0) throw new OperationError("invalid", "Nothing in this batch has failed.");
+    await context.audit("batch.retried", batchId, { products: again });
+    return { again };
+  },
+});
+
+/** Sends approved copy to the shop. What has arrived there already is not sent twice. */
+export const deliverBatch = teamOperation({
+  name: "batches.deliver",
+  roles: EDITOR,
+  input: z.strictObject({ batchId: uuid }),
+  run: async (context, { batchId }) => {
+    const { tx, team, userId } = context;
+    await locked(context, batchId);
+    const approved = await tx
+      .select({ itemId: items.id, draftId: drafts.id })
+      .from(items)
+      .innerJoin(drafts, and(eq(drafts.itemId, items.id), eq(drafts.version, items.latestVersion)))
+      .where(and(eq(items.teamId, team.id), eq(items.batchId, batchId), eq(items.status, "approved")));
+    if (approved.length === 0) throw new OperationError("invalid", "Nothing is approved yet. Approve some copy first.");
+    const jobs: { teamId: string; draftId: string }[] = [];
+    for (let start = 0; start < approved.length; start += 500) {
+      const added = await tx
+        .insert(deliveries)
+        .values(approved.slice(start, start + 500).map((row) => ({ ...row, teamId: team.id, batchId, createdBy: userId })))
+        .onConflictDoUpdate({ target: deliveries.draftId, set: { state: "waiting", error: null, updatedAt: sql`now()` }, setWhere: eq(deliveries.state, "failed") })
+        .returning({ draftId: deliveries.draftId });
+      jobs.push(...added.map(({ draftId }) => ({ teamId: team.id, draftId })));
+    }
+    if (jobs.length === 0) throw new OperationError("invalid", "All approved copy of this batch is in the shop already.");
+    await enqueueDeliveries(tx, jobs);
+    await context.audit("batch.delivered", batchId, { products: jobs.length });
+    return { sending: jobs.length };
   },
 });

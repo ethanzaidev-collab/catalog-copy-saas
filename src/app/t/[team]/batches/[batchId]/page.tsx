@@ -6,11 +6,12 @@ import { batchTitle, spotInWords } from "@/ui/batch";
 import { Status, STATUS_NAMES } from "@/ui/status";
 import { read, readOwn } from "@/web/call";
 import { ApproveReady } from "./approve";
+import { Deliver, Failed, Pause, Paused } from "./controls";
 import { BatchProgress } from "./progress";
 
 export const metadata: Metadata = { title: "Batch" };
 
-const FILTERS = ["flagged", "ready", "approved", "rejected", "failed"] as const;
+const FILTERS = ["flagged", "ready", "approved", "rejected", "failed", "queued"] as const;
 type Filter = (typeof FILTERS)[number] | "all";
 
 function Findings({ list }: { list: string[] }) {
@@ -44,6 +45,7 @@ export default async function BatchPage({ params, searchParams }: PageProps<"/t/
         title={batchTitle(batch)}
         below={`${batch.total === 1 ? "1 product" : `${batch.total.toLocaleString("en-US")} products`}, rules “${batch.rules.name}” version ${batch.rules.version}`}
       >
+        {mayExport && batch.status === "running" && <Pause team={team} batchId={batchId} />}
         {batch.approveTogether && <ApproveReady team={team} batchId={batchId} ready={batch.status === "running" ? 0 : counts.ready} />}
         {mayExport && counts.approved > 0 && (
           <>
@@ -57,6 +59,11 @@ export default async function BatchPage({ params, searchParams }: PageProps<"/t/
         )}
       </PageHead>
       <BatchProgress key={batch.status} url={`${base}/progress`} initial={{ status: batch.status, total: batch.total, counts }} kind={batch.kind} />
+      {batch.pauseReason && (
+        <Paused team={team} batchId={batchId} reason={batch.pauseReason} waiting={counts.queued} creditsLeft={batch.creditsLeft} mayWrite={mayExport} />
+      )}
+      {mayExport && counts.failed > 0 && batch.status !== "running" && <Failed team={team} batchId={batchId} failed={counts.failed} />}
+      {mayExport && counts.approved > 0 && <Deliver team={team} batchId={batchId} approved={counts.approved} delivered={batch.delivered} />}
       {batch.status !== "running" && (spot.drawn > 0 || spot.left > 0) && (
         <section aria-label="Spot check" className="mb-8 flex flex-wrap items-center justify-between gap-x-8 gap-y-2 bg-paper px-4 py-3">
           <p>

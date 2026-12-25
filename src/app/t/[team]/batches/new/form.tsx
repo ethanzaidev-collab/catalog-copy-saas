@@ -12,13 +12,15 @@ interface Props {
   importId: string | null;
   products: number;
   withCopy: number;
+  creditsLeft: number;
+  plan: string;
   sets: { id: string; name: string; channel: string; rules: RuleSet; ready: number }[];
 }
 
 const number = (value: number) => value.toLocaleString("en-US");
 const some = (value: number) => `${number(value)} ${value === 1 ? "product" : "products"}`;
 
-export function BatchForm({ team, importId, products, withCopy, sets }: Props) {
+export function BatchForm({ team, importId, products, withCopy, creditsLeft, plan, sets }: Props) {
   const [state, submit, busy] = useActionState(startBatch.bind(null, team, importId), {});
   const [kind, setKind] = useState<"write" | "check">("write");
   const [chosen, setChosen] = useState(sets[0]!.id);
@@ -94,6 +96,20 @@ export function BatchForm({ team, importId, products, withCopy, sets }: Props) {
             </label>
           )}
         </section>
+      )}
+      {kind === "write" && (
+        <p className={covered > creditsLeft ? "border-l-4 border-missing bg-paper px-4 py-3" : "text-muted"}>
+          This takes {number(covered)} {covered === 1 ? "credit" : "credits"}. The team has {number(creditsLeft)} left this period on the {plan} plan.
+          {covered > creditsLeft && (
+            <>
+              {" "}
+              {creditsLeft > 0 ? `The first ${number(creditsLeft)} will be written and the rest waits for new credits.` : "The batch will wait for new credits."}{" "}
+              <Link className="link" href={`/t/${team}/usage`}>
+                See the plans
+              </Link>
+            </>
+          )}
+        </p>
       )}
       <Problem>{state.problem}</Problem>
       <p>

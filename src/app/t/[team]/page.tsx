@@ -47,7 +47,7 @@ export default async function Batches({ params }: PageProps<"/t/[team]">) {
                     <Link className="link font-semibold" href={`/t/${team}/batches/${batch.id}`}>
                       {batchTitle(batch)}
                     </Link>
-                    {batch.status === "running" && <span className="hint ml-3">running</span>}
+                    {batch.status !== "finished" && <span className="hint ml-3">{batch.status === "running" ? "running" : batch.pauseReason === "credits" ? "out of credits" : "paused"}</span>}
                   </td>
                   <td className="px-4 py-2.5 text-muted">{when.format(batch.createdAt)}</td>
                   <td className="px-4 py-2.5 text-right">{batch.total.toLocaleString("en-US")}</td>

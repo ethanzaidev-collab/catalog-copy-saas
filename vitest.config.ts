@@ -7,20 +7,19 @@ const alias = {
   "server-only": path.resolve(import.meta.dirname, "tests/support/empty.ts"),
 };
 
-export default defineConfig({
+const unit = { resolve: { alias }, test: { name: "unit", include: ["tests/unit/**/*.test.{ts,tsx}"] } };
+const db = {
+  resolve: { alias },
   test: {
-    projects: [
-      { resolve: { alias }, test: { name: "unit", include: ["tests/unit/**/*.test.{ts,tsx}"] } },
-      {
-        resolve: { alias },
-        test: {
-          name: "db",
-          include: ["tests/db/**/*.test.ts"],
-          globalSetup: ["tests/support/database.ts"],
-          fileParallelism: false,
-          testTimeout: 30_000,
-        },
-      },
-    ],
+    name: "db",
+    include: ["tests/db/**/*.test.ts"],
+    globalSetup: ["tests/support/database.ts"],
+    setupFiles: ["tests/support/standins.ts"],
+    fileParallelism: false,
+    testTimeout: 30_000,
   },
-});
+};
+/** Needs stripe-mock running (see compose.yaml), so it has a command of its own: `npm run test:contract`. */
+const contract = { resolve: { alias }, test: { name: "contract", include: ["tests/contract/**/*.test.ts"] } };
+
+export default defineConfig(({ mode }) => ({ test: { projects: mode === "contract" ? [contract] : [unit, db] } }));

@@ -294,7 +294,7 @@ describe("writing one part again", () => {
     const waiting = new Promise<void>((resolve) => (answer = resolve));
     let asked = () => {};
     const started = new Promise<void>((resolve) => (asked = resolve));
-    const slow = { ...writerOf(HONEST), rewrite: async () => (asked(), await waiting, { text: "Too late.", sources: [] }) };
+    const slow = { ...writerOf(HONEST), rewrite: async () => (asked(), await waiting, { segment: { text: "Too late.", sources: [] } }) };
     const late = writeItem(first, slow);
     await started;
     expect(await writeItem(first, writerOf(HONEST, "A calm shape."))).toBe("written");

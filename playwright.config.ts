@@ -2,7 +2,7 @@ import { defineConfig } from "@playwright/test";
 
 const ci = Boolean(process.env.CI);
 
-/** Runs against the production build, with its own database, mailbox and worker on ports 8257 to 8259. */
+/** Runs against the production build, with its own database and worker, on ports 8254, 8255 and 8257 to 8259. */
 export default defineConfig({
   testDir: "tests/e2e",
   testMatch: "*.spec.ts",

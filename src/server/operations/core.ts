@@ -6,12 +6,15 @@
  * who is this, do they belong to this team, may their role do this. Only then is the input parsed.
  */
 import "server-only";
-import { and, eq, sql } from "drizzle-orm";
+import { createHash } from "node:crypto";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { cleanText } from "@/core/gate/text";
 import { withScope, type Tx } from "../db";
 import { OperationError } from "../errors";
-import { auditEvents, memberships, teams, type Role } from "../schema";
+import { env } from "../env";
+import { limit } from "../limits";
+import { apiKeys, auditEvents, memberships, people, teams, type Role } from "../schema";
 
 export interface PersonContext {
   tx: Tx;
@@ -41,9 +44,16 @@ export interface PersonOperation<Schema extends z.ZodType = z.ZodType, Output = 
 export interface TeamOperation<Schema extends z.ZodType = z.ZodType, Output = unknown> extends Base<Schema> {
   scope: "team";
   roles: readonly Role[];
+  /** May also be called with a team's API key. */
+  api?: true;
   run(context: TeamContext, input: z.output<Schema>): Promise<Output>;
 }
-export type Operation = PersonOperation | TeamOperation;
+/** For whoever runs the service. Holds no transaction: it reads through a database role of its own. */
+export interface OperatorOperation<Schema extends z.ZodType = z.ZodType, Output = unknown> extends Base<Schema> {
+  scope: "operator";
+  run(context: { userId: string }, input: z.output<Schema>): Promise<Output>;
+}
+export type Operation = PersonOperation | TeamOperation | OperatorOperation;
 
 export function personOperation<Schema extends z.ZodType, Output>(
   definition: Omit<PersonOperation<Schema, Output>, "scope">,
@@ -54,6 +64,12 @@ export function teamOperation<Schema extends z.ZodType, Output>(
   definition: Omit<TeamOperation<Schema, Output>, "scope">,
 ): TeamOperation<Schema, Output> {
   return { scope: "team", ...definition };
+}
+
+export function operatorOperation<Schema extends z.ZodType, Output>(
+  definition: Omit<OperatorOperation<Schema, Output>, "scope">,
+): OperatorOperation<Schema, Output> {
+  return { scope: "operator", ...definition };
 }
 
 export interface Caller {
@@ -107,18 +123,58 @@ export async function executeInTeam<Schema extends z.ZodType, Output>(
     }
     await tx.execute(sql`select set_config('app.team_id', ${found.id}, true)`);
     const { role, ...team } = found;
-    const context: TeamContext = {
-      tx,
-      userId,
-      team,
-      role,
-      audit: async (action, target, detail = {}) => {
-        await tx.insert(auditEvents).values({ teamId: team.id, actorId: userId, action, target, detail });
-      },
-    };
+    const context: TeamContext = { tx, userId, team, role, audit: recorder(tx, team.id, userId) };
     return operation.run(context, parse(operation.input, input));
   });
 }
+
+export const keyHash = (key: string): string => createHash("sha256").update(key).digest("hex");
+
+/** A program instead of a person: the key says which team, and only operations marked for it can be reached. */
+export async function executeWithKey<Schema extends z.ZodType, Output>(operation: TeamOperation<Schema, Output>, authorization: string | null, input: unknown): Promise<Output> {
+  if (!operation.api) throw new Error(`${operation.name} is not part of the API`);
+  const refused = () => new OperationError("unauthenticated", "Send a valid API key as “Authorization: Bearer fsk_…”.");
+  const key = /^Bearer (fsk_[\w-]{32})$/.exec(authorization ?? "")?.[1];
+  if (!key) throw refused();
+  const hash = keyHash(key);
+  await limit("api", hash, 120, 60, "This key was used more than 120 times in a minute. Slow down a little.");
+  return withScope({}, async (tx) => {
+    await tx.execute(sql`select set_config('app.key_hash', ${hash}, true)`);
+    const [found] = await tx.select({ id: apiKeys.id, teamId: apiKeys.teamId }).from(apiKeys).where(and(eq(apiKeys.hash, hash), isNull(apiKeys.revokedAt)));
+    if (!found) throw refused();
+    await tx.execute(sql`select set_config('app.team_id', ${found.teamId}, true)`);
+    await tx.update(apiKeys).set({ lastUsedAt: sql`now()` }).where(eq(apiKeys.id, found.id));
+    const [team] = await tx.select().from(teams).where(eq(teams.id, found.teamId));
+    const actorId = `key:${found.id}`;
+    const context: TeamContext = { tx, userId: actorId, team: team!, role: "reviewer", audit: recorder(tx, team!.id, actorId) };
+    return operation.run(context, parse(operation.input, input));
+  });
+}
+
+/** Nobody is told that these pages exist: whoever is not on the list gets the answer for an address that does not. */
+export async function executeAsOperator<Schema extends z.ZodType, Output>(
+  operation: OperatorOperation<Schema, Output>,
+  caller: Caller | null,
+  input: z.input<Schema>,
+): Promise<Output> {
+  const userId = signedIn(caller);
+  if (!(await isOperator(userId))) throw new OperationError("not_found", "This page does not exist, or you do not have access to it.");
+  return operation.run({ userId }, parse(operation.input, input));
+}
+
+/** The address comes from the account, and an account only exists for an address somebody has proved to read. */
+export async function isOperator(userId: string): Promise<boolean> {
+  const { emails, databaseUrl } = env().operator;
+  if (emails.length === 0 || !databaseUrl) return false;
+  const [person] = await withScope({ userId }, (tx) => tx.select({ email: people.email }).from(people).where(eq(people.id, userId)));
+  return person !== undefined && emails.includes(person.email.toLowerCase());
+}
+
+const recorder =
+  (tx: Tx, teamId: string, actorId: string): TeamContext["audit"] =>
+  async (action, target, detail = {}) => {
+    await tx.insert(auditEvents).values({ teamId, actorId, action, target, detail });
+  };
 
 export const uuid = z.uuid("This link is not valid.");
 export const gone = () => new OperationError("not_found", "This does not exist any more, or you do not have access to it.");

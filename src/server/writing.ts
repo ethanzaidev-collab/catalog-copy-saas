@@ -1,9 +1,10 @@
 /** What the worker does for one job. Safe to run twice: the second run finds the item already done and stops. */
 import "server-only";
-import { and, eq, inArray, notExists, sql } from "drizzle-orm";
+import { and, eq, inArray, ne, notExists, sql } from "drizzle-orm";
 import { checkCopy, cleanCopy } from "@/core/gate/check";
-import { produce, produceRewrite } from "@/core/writer/produce";
+import { produce, produceRewrite, type Draft } from "@/core/writer/produce";
 import type { SecondReader, Writer } from "@/core/writer/types";
+import { charge, giveBack } from "./credits";
 import { factsOf, hold, itsRules, objectionsTo, outcome, recheck, rulesFor, type Rules } from "./checking";
 import { withScope, type Tx } from "./db";
 import type { RecheckJob, WriteCopyJob } from "./queues";
@@ -12,15 +13,16 @@ import { auditEvents, batches, drafts, items, products, rulesetVersions } from "
 const UNFINISHED = ["queued", "generating"] as const;
 
 /** Locks the batch row, so that two items finishing at once cannot each think the other is still open. */
-async function finishBatchIfDone(tx: Tx, batchId: string): Promise<void> {
+export async function finishBatchIfDone(tx: Tx, batchId: string): Promise<void> {
   await tx.select({ id: batches.id }).from(batches).where(eq(batches.id, batchId)).for("update");
   await tx
     .update(batches)
-    .set({ status: "finished", finishedAt: sql`now()` })
+    .set({ status: "finished", pauseReason: null, finishedAt: sql`now()` })
     .where(
       and(
         eq(batches.id, batchId),
-        eq(batches.status, "running"),
+        // Paused too: what was being written when somebody pressed pause may have been the last of it.
+        ne(batches.status, "finished"),
         notExists(tx.select({ one: sql`1` }).from(items).where(and(eq(items.batchId, batchId), inArray(items.status, [...UNFINISHED])))),
       ),
     );
@@ -36,6 +38,15 @@ async function workFor(tx: Tx, teamId: string, itemId: string) {
     .where(and(eq(items.teamId, teamId), eq(items.id, itemId)));
   return found;
 }
+
+const byModel = ({ copy, report, tokens }: Draft, writer: Writer): NewDraft => ({
+  copy,
+  report,
+  author: "model",
+  model: writer.model,
+  tokensIn: tokens?.input ?? null,
+  tokensOut: tokens?.output ?? null,
+});
 
 type NewDraft = Omit<typeof drafts.$inferInsert, "teamId" | "itemId" | "version">;
 
@@ -55,17 +66,34 @@ async function save(teamId: string, itemId: string, seen: number, written: NewDr
   });
 }
 
+/**
+ * Takes an item for writing and pays for it, or finds out why not. A batch that is paused leaves its items where
+ * they are; the first item that finds no credits left pauses the batch.
+ */
+async function claim(tx: Tx, teamId: string, itemId: string) {
+  const [item] = await tx.select().from(items).where(and(eq(items.teamId, teamId), eq(items.id, itemId))).for("update");
+  if (!item || item.latestVersion > 0 || !(UNFINISHED as readonly string[]).includes(item.status)) return undefined;
+  const work = await workFor(tx, teamId, itemId);
+  if (!work) return undefined;
+  const set = (status: "queued" | "generating") => tx.update(items).set({ status, updatedAt: sql`now()` }).where(eq(items.id, itemId));
+  if (work.batch.status !== "running") {
+    await set("queued");
+    return undefined;
+  }
+  // Checking the shop's own copy asks no model, so it costs nothing.
+  if (work.batch.kind === "write" && (await charge(tx, teamId, itemId)) === "empty") {
+    await set("queued");
+    await tx.update(batches).set({ status: "paused", pauseReason: "credits" }).where(and(eq(batches.id, item.batchId), eq(batches.status, "running")));
+    return undefined;
+  }
+  await set("generating");
+  return work;
+}
+
 export async function writeItem(job: WriteCopyJob, writer: Writer, reader?: SecondReader): Promise<"written" | "skipped"> {
   if (job.rewrite) return rewritePart(job, job.rewrite, writer, reader);
   const { teamId, itemId } = job;
-  const work = await withScope({ teamId }, async (tx) => {
-    const claimed = await tx
-      .update(items)
-      .set({ status: "generating", updatedAt: sql`now()` })
-      .where(and(eq(items.teamId, teamId), eq(items.id, itemId), eq(items.latestVersion, 0), inArray(items.status, [...UNFINISHED])))
-      .returning({ id: items.id });
-    return claimed[0] ? workFor(tx, teamId, itemId) : undefined;
-  });
+  const work = await withScope({ teamId }, (tx) => claim(tx, teamId, itemId));
   if (!work) return "skipped";
   const rules = rulesFor(work.rules);
   const facts = factsOf(work.product);
@@ -81,7 +109,7 @@ export async function writeItem(job: WriteCopyJob, writer: Writer, reader?: Seco
   }
   // No transaction is open while the model works.
   const written = await produce(writer, { facts, ...rules, reader });
-  return save(teamId, itemId, 0, written.map((draft) => ({ ...draft, author: "model", model: writer.model })));
+  return save(teamId, itemId, 0, written.map((draft) => byModel(draft, writer)));
 }
 
 async function lastDraft(tx: Tx, teamId: string, itemId: string, version: number) {
@@ -104,16 +132,17 @@ async function rewritePart({ teamId, itemId }: WriteCopyJob, { path, version }: 
     await giveUp({ teamId, itemId }, "No other wording was found for this part. Edit it by hand, or remove it.");
     return "skipped";
   }
-  return save(teamId, itemId, version, [{ ...result, author: "model", model: writer.model }]);
+  return save(teamId, itemId, version, [byModel(result, writer)]);
 }
 
-/** The last retry failed. A new item is marked as failed; one that already had copy goes back to the copy it had. */
+/** The last retry failed. A new item is marked as failed and its credit given back; one that already had copy goes back to it. */
 export async function giveUp({ teamId, itemId }: WriteCopyJob, reason: string): Promise<void> {
   await withScope({ teamId }, async (tx) => {
     const [item] = await tx.select().from(items).where(and(eq(items.teamId, teamId), eq(items.id, itemId))).for("update");
     if (!item || !(UNFINISHED as readonly string[]).includes(item.status)) return;
     let next: { status: "failed" | "ready" | "flagged"; findings: string[] } = { status: "failed", findings: [] };
-    if (item.latestVersion > 0) {
+    if (item.latestVersion === 0) await giveBack(tx, teamId, itemId);
+    else {
       const work = await workFor(tx, teamId, itemId);
       const draft = await lastDraft(tx, teamId, itemId, item.latestVersion);
       const people = (await objectionsTo(tx, teamId, [itemId])).get(itemId);

@@ -15,13 +15,28 @@ export interface RewriteRequest extends WriteRequest {
   path: SegmentPath;
 }
 
+/** What a call used, as the provider counted it. The stand-in counts nothing. */
+export interface Tokens {
+  input: number;
+  output: number;
+}
+
 export interface Writer {
   provider: "offline" | "anthropic" | "openai";
   model: string;
-  write(request: WriteRequest): Promise<Copy>;
+  write(request: WriteRequest): Promise<{ copy: Copy; tokens?: Tokens }>;
   /** One part only; everything else stays word for word. */
-  rewrite(request: RewriteRequest): Promise<Segment>;
+  rewrite(request: RewriteRequest): Promise<{ segment: Segment; tokens?: Tokens }>;
 }
+
+export interface FoundWrong {
+  sentence: number;
+  words: string;
+  reason: string;
+}
+
+/** A failure that another attempt cannot mend: a refused key, or a model that declines. The message is for the person who reads the batch. */
+export class WriterStopped extends Error {}
 
 /**
  * A second model that reads finished copy next to the product data and says what it finds untrue.
@@ -29,5 +44,5 @@ export interface Writer {
  */
 export interface SecondReader {
   model: string;
-  read(request: { facts: ProductFacts; sentences: string[] }): Promise<{ sentence: number; words: string; reason: string }[]>;
+  read(request: { facts: ProductFacts; sentences: string[] }): Promise<{ wrong: FoundWrong[]; tokens?: Tokens }>;
 }

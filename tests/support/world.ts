@@ -6,7 +6,7 @@ import type { Writer } from "@/core/writer/types";
 import { executeAsPerson, executeInTeam, type Caller } from "@/server/operations/core";
 import { operations } from "@/server/operations";
 import type { Role } from "@/server/schema";
-import { writeItem } from "@/server/writing";
+import { giveUp, writeItem } from "@/server/writing";
 
 export async function admin<T>(work: (client: Client) => Promise<T>): Promise<T> {
   const client = new Client({ connectionString: process.env.DATABASE_ADMIN_URL });
@@ -18,10 +18,10 @@ export async function admin<T>(work: (client: Client) => Promise<T>): Promise<T>
   }
 }
 
-export async function person(name: string): Promise<Caller> {
+export async function person(name: string, email?: string): Promise<Caller> {
   const userId = randomUUID();
   await admin((client) =>
-    client.query(`insert into auth."user" (id, name, email, "emailVerified") values ($1, $2, $3, true)`, [userId, name, `${userId}@people.example`]),
+    client.query(`insert into auth."user" (id, name, email, "emailVerified") values ($1, $2, $3, true)`, [userId, name, email ?? `${userId}@people.example`]),
   );
   return { userId };
 }
@@ -46,8 +46,8 @@ export const LYING: Copy = { ...HONEST, description: [seg("Holds 300 ml."), seg(
 export const writerOf = (copy: Copy, rewritten = "A calm shape."): Writer => ({
   provider: "offline",
   model: "test writer",
-  write: async () => copy,
-  rewrite: async () => ({ text: rewritten, sources: [] }),
+  write: async () => ({ copy }),
+  rewrite: async () => ({ segment: { text: rewritten, sources: [] } }),
 });
 
 export const csvFor = (marker: string, count = 3) =>
@@ -60,6 +60,9 @@ export const PLAIN_MAPPING = { ...MAPPING, currentTitle: null, currentDescriptio
 
 export interface World {
   slug: string;
+  name: string;
+  /** A second owner, so that the first one can go. */
+  coOwner: Caller;
   teamId: string;
   marker: string;
   people: Record<Role, Caller>;
@@ -76,11 +79,21 @@ export interface World {
   rulesetId: string;
   /** Drawn for a spot check and not read yet: the approved item. */
   spotCheckId: string;
+  /** Started and paused by a person; nothing in it is written yet. */
+  pausedBatchId: string;
+  /** Running, with one product that failed. */
+  failedBatchId: string;
+  invitationId: string;
+  keyId: string;
+  key: string;
 }
 
 export async function buildWorld(marker: string): Promise<World> {
   const owner = await person(`${marker} owner`);
-  const { slug } = await executeAsPerson(operations.createTeam, owner, { personName: `${marker} owner`, teamName: `${marker} ${randomUUID().slice(0, 8)}` });
+  const name = `${marker} ${randomUUID().slice(0, 8)}`;
+  const { slug } = await executeAsPerson(operations.createTeam, owner, { personName: `${marker} owner`, teamName: name });
+  const coOwner = await person(`${marker} co-owner`);
+  await join(slug, coOwner, "owner");
   const people = { owner, editor: await person(`${marker} editor`), reviewer: await person(`${marker} reviewer`) };
   await join(slug, people.editor, "editor");
   await join(slug, people.reviewer, "reviewer");
@@ -103,7 +116,39 @@ export async function buildWorld(marker: string): Promise<World> {
   await executeInTeam(operations.drawSpotChecks, people.reviewer, slug, { batchId, count: 1 });
   const spotCheckId = await admin(async (client) => (await client.query<{ id: string }>("select id from app.spot_checks where batch_id = $1", [batchId])).rows[0]!.id);
   const rulesetId = await storefront(slug, owner);
-  return { slug, teamId, marker, people, importId, openImportId, batchId, readyItem: readyItem!, flaggedItem: flaggedItem!, approvedItem: approvedItem!, productId, rulesetId, spotCheckId };
+  const pausedBatchId = await startBatch(slug, owner, importId);
+  await executeInTeam(operations.pauseBatch, owner, slug, { batchId: pausedBatchId });
+  const failedBatchId = await startBatch(slug, owner, importId);
+  const [broken] = await itemsOf(failedBatchId);
+  await writeItem({ teamId, itemId: broken! }, { ...writerOf(HONEST), write: async () => Promise.reject(new Error("no answer")) }).catch(() => {});
+  await giveUp({ teamId, itemId: broken! }, "no answer");
+  await executeInTeam(operations.deliverBatch, owner, slug, { batchId });
+  await admin((client) => client.query("update app.deliveries set state = 'failed', error = 'busy' where batch_id = $1", [batchId]));
+  await executeInTeam(operations.choosePlan, owner, slug, { plan: "studio" });
+  const { id: invitationId } = await executeInTeam(operations.invite, owner, slug, { email: `${marker.toLowerCase()}-guest-${randomUUID().slice(0, 8)}@people.example`, role: "reviewer" });
+  const { id: keyId, key } = await executeInTeam(operations.createKey, owner, slug, { name: `${marker} key` });
+  return {
+    slug,
+    name,
+    coOwner,
+    teamId,
+    marker,
+    people,
+    importId,
+    openImportId,
+    batchId,
+    readyItem: readyItem!,
+    flaggedItem: flaggedItem!,
+    approvedItem: approvedItem!,
+    productId,
+    rulesetId,
+    spotCheckId,
+    pausedBatchId,
+    failedBatchId,
+    invitationId,
+    keyId,
+    key,
+  };
 }
 
 export async function storefront(slug: string, caller: Caller): Promise<string> {
@@ -121,7 +166,7 @@ export const itemsOf = (batchId: string): Promise<string[]> =>
 /** Everything a team has, as one string: if this is the same before and after, nothing of theirs was changed. */
 export const fingerprint = (teamId: string): Promise<string> =>
   admin(async (client) => {
-    const tables = ["imports", "products", "batches", "items", "drafts", "decisions", "audit_events", "memberships", "rulesets", "ruleset_versions", "spot_checks"];
+    const tables = ["imports", "products", "batches", "items", "drafts", "decisions", "audit_events", "memberships", "rulesets", "ruleset_versions", "spot_checks", "subscriptions", "usage_periods", "credits", "invitations", "deliveries", "api_keys"];
     const parts: string[] = [];
     for (const table of tables) {
       const { rows } = await client.query<{ hash: string }>(

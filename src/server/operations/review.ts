@@ -6,11 +6,12 @@ import { COPY_LIMITS } from "@/core/csv/current";
 import { segmentsOf, type Copy, type Report } from "@/core/types";
 import { factsOf, hold, itsRules, objectionsTo, outcome, rulesFor, type Rules } from "../checking";
 import { OperationError } from "../errors";
+import { limitInTeam } from "../limits";
 import { enqueueWriting } from "../queue";
 import { batches, decisions, drafts, items, people, products, rulesets, rulesetVersions, type ItemStatus } from "../schema";
 import { EDITOR, EVERYONE, gone, teamOperation, uuid, type TeamContext } from "./core";
 
-const FILTERS = ["all", "flagged", "ready", "approved", "rejected", "failed"] as const;
+const FILTERS = ["all", "flagged", "ready", "approved", "rejected", "failed", "queued"] as const;
 
 export const listItems = teamOperation({
   name: "items.list",
@@ -294,6 +295,8 @@ export const rewriteItem = teamOperation({
     const draft = await latest(context, loaded, seen);
     if (!OPEN.includes(loaded.item.status)) throw new OperationError("conflict", "This copy is not waiting for a decision.");
     if (!segmentsOf(draft.copy).some((part) => part.path === path)) throw new OperationError("invalid", "This part of the copy does not exist any more.");
+    // Rewriting is not charged, so it needs an end somewhere.
+    await limitInTeam(tx, "rewrite", team.id, 200, 3600, "This team has asked for 200 rewrites in the last hour. Edit by hand, or wait a while.");
     await tx.update(items).set({ status: "generating", error: null, updatedAt: sql`now()` }).where(eq(items.id, itemId));
     await enqueueWriting(tx, [{ teamId: team.id, itemId, rewrite: { path, version: seen } }]);
     await context.audit("copy.rewriteAsked", itemId, { sku: loaded.product.sku, version: seen, part: path });

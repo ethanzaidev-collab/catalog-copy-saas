@@ -27,6 +27,7 @@ export default async function NewBatch({ params, searchParams }: PageProps<"/t/[
     );
   }
   const sets = await read(operations.listRulesets, team, {});
+  const { left, plan } = await read(operations.getUsage, team, {});
   const ready = await Promise.all(sets.map((set) => read(operations.checkReadiness, team, { rulesetId: set.id, importId })));
   return (
     <>
@@ -36,6 +37,8 @@ export default async function NewBatch({ params, searchParams }: PageProps<"/t/[
         importId={importId}
         products={total}
         withCopy={withCopy}
+        creditsLeft={left}
+        plan={plan.name}
         sets={sets.map(({ id, name, channel, rules }, index) => ({ id, name, channel, rules, ready: ready[index]!.ready }))}
       />
     </>

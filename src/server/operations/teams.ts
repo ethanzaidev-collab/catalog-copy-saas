@@ -4,7 +4,7 @@ import { asc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { STARTING_SETS } from "@/core/ruleset";
 import { auditEvents, memberships, people, rulesets, rulesetVersions, teams } from "../schema";
-import { EVERYONE, line, OWNER, personOperation, teamOperation } from "./core";
+import { EVERYONE, isOperator, line, OWNER, personOperation, teamOperation } from "./core";
 import { changes } from "./rulesets";
 
 export const me = personOperation({
@@ -18,7 +18,7 @@ export const me = personOperation({
       .innerJoin(teams, eq(teams.id, memberships.teamId))
       .where(eq(memberships.userId, userId))
       .orderBy(asc(teams.name));
-    return { name: person?.name ?? "", email: person?.email ?? "", teams: joined };
+    return { name: person?.name ?? "", email: person?.email ?? "", teams: joined, operator: await isOperator(userId) };
   },
 });
 
@@ -55,19 +55,6 @@ export const createTeam = personOperation({
     await tx.insert(auditEvents).values({ teamId: id, actorId: userId, action: "team.created", target: slug, detail: { name: teamName } });
     return { slug };
   },
-});
-
-export const listMembers = teamOperation({
-  name: "teams.members",
-  roles: EVERYONE,
-  input: z.strictObject({}),
-  run: async ({ tx, team }) =>
-    tx
-      .select({ userId: memberships.userId, role: memberships.role, name: people.name, email: people.email })
-      .from(memberships)
-      .innerJoin(people, eq(people.id, memberships.userId))
-      .where(eq(memberships.teamId, team.id))
-      .orderBy(asc(people.email)),
 });
 
 /** How this team wants copy approved. */

@@ -31,6 +31,18 @@ test("from sign-up to the exported file", async ({ page }) => {
   await page.getByRole("button", { name: "Write copy for 200 products" }).click();
   await page.waitForURL(/\/batches\/[0-9a-f-]{36}$/);
   const batch = page.url();
+
+  // The free plan has 150 credits. The batch stops there and goes on by itself once there are more.
+  await expect(page.getByText("The credits of this period are used up. 50 products wait.")).toBeVisible({ timeout: 30_000 });
+  await page.getByRole("link", { name: "See the plans" }).click();
+  await expect(page.getByText("150 of 150 credits used, 0 left")).toBeVisible();
+  await page.getByRole("button", { name: "Upgrade to Studio" }).click();
+  await page.getByRole("button", { name: "Pay with a card that is declined" }).click();
+  await expect(page.getByRole("alert")).toHaveText("The card was declined. Nothing was paid.");
+  await page.getByRole("button", { name: "Pay with a card that works" }).click();
+  await expect(page.getByText(/^Studio plan, /)).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText("50 of 1,000 credits used, 950 left")).toBeVisible({ timeout: 15_000 });
+  await page.goto(batch);
   await expect(page.getByRole("button", { name: /^Approve the \d+ that passed$/ })).toBeVisible({ timeout: 30_000 });
 
   // Each flagged product: remove what the data does not say, then approve.
@@ -66,6 +78,11 @@ test("from sign-up to the exported file", async ({ page }) => {
   expect(rows).toHaveLength(200);
   expect(Math.max(...rows.map((row) => row.Title!.length))).toBeLessThanOrEqual(60);
   for (const row of rows) expect(Object.values(row).join(" ")).not.toMatch(/waterproof to|best seller|customers love|Rated 4\.9|FDA|cheap-goods/i);
+
+  await page.getByRole("button", { name: "Hand over 200 approved" }).click();
+  await expect(page.getByText("Test shop: 200 handed over.")).toBeVisible({ timeout: 30_000 });
+  const listings = (await (await fetch("http://127.0.0.1:8255/listings.json")).json()) as Record<string, { title: string; times: number }>;
+  expect(rows.map((row) => [listings[row.SKU!]?.title, listings[row.SKU!]?.times])).toEqual(rows.map((row) => [row.Title, 1]));
 
   expect(problems).toEqual([]);
 });

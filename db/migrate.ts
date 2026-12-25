@@ -5,6 +5,7 @@
  *   DATABASE_ADMIN_URL   a role that may create roles and schemas; used here and nowhere else
  *   DATABASE_URL         the app's role, factseam_app
  *   AUTH_DATABASE_URL    the sign-in library's role, factseam_auth
+ *   OPERATOR_DATABASE_URL  the read-only role behind the operator pages, factseam_operator
  */
 import { createHash } from "node:crypto";
 import { readdir, readFile } from "node:fs/promises";
@@ -22,6 +23,7 @@ export interface MigrateOptions {
   adminUrl: string;
   appUrl: string;
   authUrl: string;
+  operatorUrl: string;
   log?: (line: string) => void;
 }
 
@@ -44,6 +46,7 @@ async function ensureRoles(client: pg.Client, options: MigrateOptions): Promise<
   for (const { role, password } of [
     login(options.appUrl, "factseam_app"),
     login(options.authUrl, "factseam_auth"),
+    login(options.operatorUrl, "factseam_operator"),
   ]) {
     if (!existing.has(role)) await client.query(`create role ${role}`);
     // Role options cannot be bound parameters, so the password goes through the driver's own quoting.
@@ -108,6 +111,9 @@ async function installQueue(client: pg.Client, adminUrl: string): Promise<void> 
   );
   await client.query(`grant usage, select on all sequences in schema ${QUEUE_SCHEMA} to factseam_app`);
   await client.query(`grant execute on all functions in schema ${QUEUE_SCHEMA} to factseam_app`);
+  // The operator pages read the state of the jobs. The jobs hold ids, never product data or copy.
+  await client.query(`grant usage on schema ${QUEUE_SCHEMA} to factseam_operator`);
+  await client.query(`grant select on ${QUEUE_SCHEMA}.job to factseam_operator`);
 }
 
 export async function migrate(options: MigrateOptions): Promise<void> {
@@ -126,12 +132,12 @@ export async function migrate(options: MigrateOptions): Promise<void> {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const { DATABASE_ADMIN_URL, DATABASE_URL, AUTH_DATABASE_URL } = process.env;
-  if (!DATABASE_ADMIN_URL || !DATABASE_URL || !AUTH_DATABASE_URL) {
-    console.error("Set DATABASE_ADMIN_URL, DATABASE_URL and AUTH_DATABASE_URL, or run `npm run setup`.");
+  const { DATABASE_ADMIN_URL, DATABASE_URL, AUTH_DATABASE_URL, OPERATOR_DATABASE_URL } = process.env;
+  if (!DATABASE_ADMIN_URL || !DATABASE_URL || !AUTH_DATABASE_URL || !OPERATOR_DATABASE_URL) {
+    console.error("Set DATABASE_ADMIN_URL, DATABASE_URL, AUTH_DATABASE_URL and OPERATOR_DATABASE_URL, or run `npm run setup`.");
     process.exit(1);
   }
-  migrate({ adminUrl: DATABASE_ADMIN_URL, appUrl: DATABASE_URL, authUrl: AUTH_DATABASE_URL, log: console.log }).catch(
+  migrate({ adminUrl: DATABASE_ADMIN_URL, appUrl: DATABASE_URL, authUrl: AUTH_DATABASE_URL, operatorUrl: OPERATOR_DATABASE_URL, log: console.log }).catch(
     (error: Error) => {
       console.error(error.message);
       process.exit(1);

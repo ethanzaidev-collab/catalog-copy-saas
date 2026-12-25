@@ -57,7 +57,8 @@ describe("the record", () => {
     const source = ["src/server/operations", "src/server"].flatMap((folder) =>
       readdirSync(folder).filter((name) => name.endsWith(".ts")).map((name) => readFileSync(`${folder}/${name}`, "utf8")),
     );
-    const written = source.flatMap((text) => [...text.matchAll(/(?:audit\(|actorId: [^}]*action: )"([a-z]+\.[A-Za-z]+)"/g)].map((match) => match[1]!));
+    const named = source.flatMap((text) => [...text.matchAll(/(?:audit\(|actorId: [^}]*?action: )([^,]+),/g)].map((match) => match[1]!));
+    const written = named.flatMap((text) => [...text.matchAll(/"([a-z]+\.[A-Za-z]+)"/g)].map((match) => match[1]!));
     expect([...new Set(written)].sort()).toEqual(KNOWN_ACTIONS.toSorted());
     for (const action of KNOWN_ACTIONS) expect(inWords(action, {})).not.toMatch(/undefined|\[object/);
   });

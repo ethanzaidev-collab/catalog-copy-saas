@@ -10,6 +10,8 @@ const built = process.argv.includes("--built");
 const node = (...args: string[]) => ["--env-file=.env", "--import", "tsx", "--conditions=react-server", ...args];
 const parts: [string, string[]][] = [
   ["mailbox", node("src/dev/mailbox.ts")],
+  ["payments", node("src/dev/payments-server.ts")],
+  ["shop", node("src/dev/shop-server.ts")],
   ["worker", node("src/worker/main.ts")],
   ["web", ["node_modules/next/dist/bin/next", built ? "start" : "dev", "-p", "8250", "-H", "127.0.0.1"]],
 ];
@@ -27,7 +29,7 @@ for (const [name, args] of parts) {
   running.push(child);
   for (const stream of [child.stdout, child.stderr]) {
     stream.setEncoding("utf8").on("data", (text: string) => {
-      for (const line of text.split("\n")) if (line.trim()) console.log(`${name.padEnd(8)}${line}`);
+      for (const line of text.split("\n")) if (line.trim()) console.log(`${name.padEnd(9)}${line}`);
     });
   }
   child.on("exit", (code) => {

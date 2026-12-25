@@ -61,3 +61,27 @@ export async function answerSpotCheck(
   if (result.ok) refresh();
   return result;
 }
+
+export async function pauseBatch(team: string, batchId: string): Promise<Result<unknown>> {
+  const result = await act(operations.pauseBatch, team, { batchId });
+  refresh();
+  return result;
+}
+
+export async function resumeBatch(team: string, batchId: string): Promise<Result<unknown>> {
+  const result = await act(operations.resumeBatch, team, { batchId });
+  refresh();
+  return result;
+}
+
+export async function retryBatch(team: string, batchId: string): Promise<Result<unknown>> {
+  const result = await act(operations.retryBatch, team, { batchId });
+  refresh();
+  return result;
+}
+
+export async function deliverBatch(team: string, batchId: string): Promise<Result<unknown>> {
+  const result = await act(operations.deliverBatch, team, { batchId });
+  refresh();
+  return result;
+}

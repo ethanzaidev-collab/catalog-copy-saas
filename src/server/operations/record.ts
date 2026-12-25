@@ -31,7 +31,7 @@ export const listRecord = teamOperation({
       .where(and(eq(auditEvents.teamId, team.id), before ? lt(auditEvents.id, before) : undefined))
       .orderBy(desc(auditEvents.id))
       .limit(PAGE + 1);
-    const shown = rows.slice(0, PAGE).map(({ known, by, email, ...row }) => ({ ...row, by: known === null ? "Factseam" : by || email || "A former member" }));
+    const shown = rows.slice(0, PAGE).map(({ known, by, email, ...row }) => ({ ...row, by: known === null ? "Factseam" : known.startsWith("key:") ? "An API key" : by || email || "A former member" }));
     return { rows: shown, older: rows.length > PAGE ? shown.at(-1)!.id : null };
   },
 });

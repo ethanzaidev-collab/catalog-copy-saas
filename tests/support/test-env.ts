@@ -22,6 +22,7 @@ export async function prepareDatabase(name: string): Promise<Record<string, stri
     DATABASE_ADMIN_URL: urlFor("DATABASE_ADMIN_URL", name),
     DATABASE_URL: urlFor("DATABASE_URL", name),
     AUTH_DATABASE_URL: urlFor("AUTH_DATABASE_URL", name),
+    OPERATOR_DATABASE_URL: urlFor("OPERATOR_DATABASE_URL", name),
   };
 
   const admin = new pg.Client({ connectionString: process.env.DATABASE_ADMIN_URL });
@@ -29,7 +30,7 @@ export async function prepareDatabase(name: string): Promise<Record<string, stri
   await admin.query(`drop database if exists ${admin.escapeIdentifier(name)} with (force)`);
   await admin.query(`create database ${admin.escapeIdentifier(name)}`);
   await admin.end();
-  await migrate({ adminUrl: urls.DATABASE_ADMIN_URL, appUrl: urls.DATABASE_URL, authUrl: urls.AUTH_DATABASE_URL });
+  await migrate({ adminUrl: urls.DATABASE_ADMIN_URL, appUrl: urls.DATABASE_URL, authUrl: urls.AUTH_DATABASE_URL, operatorUrl: urls.OPERATOR_DATABASE_URL });
   return {
     ...urls,
     BETTER_AUTH_SECRET: "only-for-tests-0123456789-abcdefghijklmnop",
@@ -37,5 +38,7 @@ export async function prepareDatabase(name: string): Promise<Record<string, stri
     ANTHROPIC_API_KEY: "",
     OPENAI_API_KEY: "",
     STRIPE_SECRET_KEY: "",
+    STRIPE_WEBHOOK_SECRET: "whsec_only_for_tests_0123456789",
+    OPERATOR_EMAILS: "operator@factseam.example",
   };
 }

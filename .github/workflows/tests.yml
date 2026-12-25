@@ -27,11 +27,16 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
+      stripe-mock:
+        image: stripe/stripe-mock:v0.206.0
+        ports:
+          - 8256:12111
     env:
       # A throwaway database that exists for the length of this job.
       DATABASE_ADMIN_URL: postgresql://postgres:ci_only@localhost:5432/postgres
       DATABASE_URL: postgresql://factseam_app:ci_app@localhost:5432/postgres
       AUTH_DATABASE_URL: postgresql://factseam_auth:ci_auth@localhost:5432/postgres
+      OPERATOR_DATABASE_URL: postgresql://factseam_operator:ci_operator@localhost:5432/postgres
       NEXT_TELEMETRY_DISABLED: "1"
     steps:
       - uses: actions/checkout@v6
@@ -46,6 +51,8 @@ jobs:
         run: npm run typecheck
       - name: Unit tests and PostgreSQL tests
         run: npm test
+      - name: Payment calls against stripe-mock
+        run: npm run test:contract
       - name: Browser for the end-to-end tests
         run: npx playwright install --with-deps chromium
       - name: Build and end-to-end tests

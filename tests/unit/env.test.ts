@@ -5,6 +5,7 @@ const good = {
   DATABASE_URL: "postgresql://a:b@localhost/x",
   AUTH_DATABASE_URL: "postgresql://a:b@localhost/x",
   BETTER_AUTH_SECRET: "0123456789abcdef0123456789abcdef",
+  STRIPE_WEBHOOK_SECRET: "whsec_0123456789abcdef",
 };
 const problem = (extra: Record<string, string>) => {
   try {
@@ -44,6 +45,26 @@ describe("live payment keys", () => {
   });
 });
 
+describe("payments and shop", () => {
+  test("without a key the stand-in on this machine is used, and only there", () => {
+    const { payments } = readEnv(good);
+    expect(payments).toMatchObject({ secretKey: "sk_test_localstandin" });
+    expect(payments.standIn!.origin).toBe("http://127.0.0.1:8254");
+    expect(readEnv({ ...good, STRIPE_SECRET_KEY: "sk_test_abc123" }).payments.standIn).toBeUndefined();
+  });
+  test.each(["PAYMENTS_STANDIN_URL", "SHOP_URL"])("%s cannot point anywhere else", (name) => {
+    for (const url of ["https://api.stripe.com", "http://shop.example", "http://10.0.0.5:8255", "https://127.0.0.1:8255", "http://127.0.0.1.evil.example"]) {
+      expect(problem({ [name]: url }), url).toMatch(/not this machine/);
+    }
+    // A container next to this one.
+    for (const url of ["http://127.0.0.1:1", "http://localhost:1", "http://[::1]:1", "http://standins:8255"]) expect(problem({ [name]: url }), url).toBe("");
+  });
+  test("a webhook without a secret to check it with is not started", () => {
+    expect(problem({ STRIPE_WEBHOOK_SECRET: "" })).toMatch(/STRIPE_WEBHOOK_SECRET is empty/);
+    expect(problem({ STRIPE_WEBHOOK_SECRET: "secret" })).toMatch(/whsec_/);
+  });
+});
+
 describe("mail", () => {
   test("goes to this machine unless that is changed on purpose", () => {
     expect(problem({ SMTP_HOST: "smtp.mail.example" })).toMatch(/not this machine/);
@@ -61,6 +82,12 @@ describe("model", () => {
     expect(problem({ ANTHROPIC_API_KEY: "k" })).toMatch(/ANTHROPIC_MODEL is empty/);
     expect(problem({ LLM_PROVIDER: "openai" })).toMatch(/OPENAI_API_KEY is empty/);
     expect(llm({ OPENAI_API_KEY: "k", OPENAI_MODEL: "m" })).toMatchObject({ provider: "openai", model: "m" });
+  });
+  test("the second reader is on with a real model, and can be another one or none", () => {
+    const real = { ANTHROPIC_API_KEY: "k", ANTHROPIC_MODEL: "m" };
+    expect(llm(real)).toMatchObject({ readerModel: "m" });
+    expect(llm({ ...real, SECOND_READER_MODEL: "n" })).toMatchObject({ readerModel: "n" });
+    expect(llm({ ...real, SECOND_READER: "off" })).toMatchObject({ readerModel: undefined });
   });
 });
 

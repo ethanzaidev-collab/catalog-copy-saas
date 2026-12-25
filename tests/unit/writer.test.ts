@@ -8,7 +8,7 @@ import { checkLimits } from "@/core/gate/check";
 import { DEFAULT_VOICE, type Copy, type ProductFacts } from "@/core/types";
 import { offlineWriter } from "@/core/writer/offline";
 import { produce } from "@/core/writer/produce";
-import type { Writer } from "@/core/writer/types";
+import type { WriteRequest, Writer } from "@/core/writer/types";
 import { product } from "../support/facts";
 
 let catalog: ProductFacts[];
@@ -62,7 +62,12 @@ describe("produce", () => {
   const seg = (text: string) => ({ text, sources: [] });
   const honest: Copy = { title: seg("Fen Mug"), bullets: [seg("Made of stoneware."), seg("Holds 300 ml."), seg("For every day.")], description: [seg("A simple mug.")] };
   const channel = CHANNELS[0]!;
-  const writer = (write: Writer["write"]): Writer => ({ provider: "offline", model: "t", write, rewrite: async () => seg("A calm shape.") });
+  const writer = (write: (request: WriteRequest) => Promise<Copy>): Writer => ({
+    provider: "offline",
+    model: "t",
+    write: async (request) => ({ copy: await write(request) }),
+    rewrite: async () => ({ segment: seg("A calm shape.") }),
+  });
 
   test("tells the rewrite which words failed and why, and tries only once more", async () => {
     const asked: (string[] | undefined)[] = [];

@@ -33,7 +33,7 @@ describe("every way in leads through an operation", () => {
           continue;
         }
         names.push(name);
-        if (!BEFORE_SIGN_IN.includes(name)) expect(part, `${file.name}: ${name}`).toMatch(/\bact(?:Own)?\(operations\.\w+/);
+        if (!BEFORE_SIGN_IN.includes(name)) expect(part, `${file.name}: ${name}`).toMatch(/\bact(?:Own|AsOperator)?\(operations\.\w+/);
       }
     }
     expect(names).toEqual(expect.arrayContaining(BEFORE_SIGN_IN));
@@ -42,10 +42,12 @@ describe("every way in leads through an operation", () => {
   test("each route handler answers through an operation", () => {
     const routes = files.filter((file) => /\/route\.ts$/.test(file.name));
     expect(routes.length).toBeGreaterThan(0);
-    for (const route of routes) {
+    // The payment provider signs what it sends instead of signing in; tests/db/billing.test.ts covers that way in.
+    expect(routes.filter((route) => !/respond(?:ToKey)?\(/.test(route.text)).map((route) => route.name)).toEqual(["app/api/webhooks/payments/route.ts"]);
+    for (const route of routes.filter((item) => /respond(?:ToKey)?\(/.test(item.text))) {
       const handlers = route.text.split(/^export async function /m).slice(1);
       expect(handlers.length, route.name).toBeGreaterThan(0);
-      for (const handler of handlers) expect(handler, route.name).toMatch(/return respond\(\s*operations\.\w+/);
+      for (const handler of handlers) expect(handler, route.name).toMatch(/return respond(?:ToKey)?\(\s*operations\.\w+/);
     }
   });
 
@@ -56,7 +58,7 @@ describe("every way in leads through an operation", () => {
   });
 
   test("the registry lists every operation that is defined", () => {
-    const defined = under("server/operations/").flatMap((file) => [...file.text.matchAll(/export const (\w+) = (?:team|person)Operation\(/g)].map((match) => match[1]!));
+    const defined = under("server/operations/").flatMap((file) => [...file.text.matchAll(/export const (\w+) = (?:team|person|operator)Operation\(/g)].map((match) => match[1]!));
     const registry = files.find((file) => file.name === "server/operations/index.ts")!.text;
     const listed = /export const operations = \{([^}]*)\}/.exec(registry)![1]!.split(",").map((name) => name.trim()).filter(Boolean);
     expect(listed.sort()).toEqual(defined.sort());
@@ -65,7 +67,7 @@ describe("every way in leads through an operation", () => {
 
 test("only the server and the worker touch the database", () => {
   for (const file of web) {
-    expect(file.text, file.name).not.toMatch(/from "@\/server\/(?:db|auth|queue|mail|limits)"/);
+    expect(file.text, file.name).not.toMatch(/from "@\/server\/(?:db|operator-db|auth|queue|mail|limits|payments|credits)"/);
     expect(file.text, file.name).not.toMatch(/from "(?:pg|drizzle-orm|pg-boss|better-auth)/);
   }
 });
@@ -91,5 +93,5 @@ test("text from files and models is never rendered as markup", () => {
 
 test("the environment is read in one place", () => {
   const readers = files.filter((file) => /process\.env/.test(file.text)).map((file) => file.name).sort();
-  expect(readers).toEqual(["dev/mailbox.ts", "instrumentation.ts", "proxy.ts", "server/env.ts"]);
+  expect(readers).toEqual(["dev/mailbox.ts", "dev/payments-server.ts", "dev/payments.ts", "dev/shop-server.ts", "instrumentation.ts", "proxy.ts", "server/env.ts"]);
 });

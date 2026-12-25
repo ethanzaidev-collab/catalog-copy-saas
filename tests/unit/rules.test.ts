@@ -13,7 +13,7 @@ import { upperBound } from "@/core/sampling";
 import { DEFAULT_VOICE, withPart, type Copy } from "@/core/types";
 import { offlineWriter } from "@/core/writer/offline";
 import { produce, produceRewrite, secondReading } from "@/core/writer/produce";
-import type { SecondReader } from "@/core/writer/types";
+import type { FoundWrong, SecondReader } from "@/core/writer/types";
 import { product } from "../support/facts";
 
 const seg = (text: string) => ({ text, sources: [] as string[] });
@@ -179,7 +179,7 @@ describe("writing one part again", () => {
 
   test("gives up when there is no other wording, instead of saving the same again", async () => {
     const [start] = await produce(offlineWriter, assignment);
-    const stuck = { ...offlineWriter, rewrite: async () => start!.copy.title };
+    const stuck = { ...offlineWriter, rewrite: async () => ({ segment: start!.copy.title }) };
     expect(await produceRewrite(stuck, assignment, start!, "title")).toBeUndefined();
   });
 
@@ -193,11 +193,11 @@ describe("writing one part again", () => {
 
 describe("the second reader's answer is not trusted", () => {
   const facts = product("Fen Mug", "Drinkware", { Material: "Stoneware", Capacity: "300 ml", Color: "Sand" });
-  const reader = (answer: Awaited<ReturnType<SecondReader["read"]>>): SecondReader => ({ model: "t", read: async () => answer });
+  const reader = (wrong: FoundWrong[]): SecondReader => ({ model: "t", read: async () => ({ wrong, tokens: { input: 10, output: 2 } }) });
   const copy: Copy = { title: seg("Fen Mug"), bullets: [seg("Made of stoneware.")], description: [seg("Holds 300 ml.")] };
 
   test("sentences that do not exist are dropped, words that are not there mean the whole sentence", async () => {
-    const found = await secondReading(reader([
+    const { objections: found } = await secondReading(reader([
       { sentence: 99, words: "", reason: "x" },
       { sentence: -1, words: "", reason: "x" },
       { sentence: 1, words: "made of gold", reason: "\u202e<b>No</b>\u0000 gold ".repeat(40) },
@@ -212,7 +212,8 @@ describe("the second reader's answer is not trusted", () => {
     const assignment = { facts, channel: market, voice: DEFAULT_VOICE };
     const plain = await produce(offlineWriter, assignment);
     const quiet = await produce(offlineWriter, { ...assignment, reader: reader([]) });
-    expect(quiet).toEqual(plain);
+    expect(quiet.map(({ copy, report }) => ({ copy, report }))).toEqual(plain);
+    expect(quiet.map((draft) => draft.tokens)).toEqual(plain.map(() => ({ input: 10, output: 2 })));
     const strict = await produce(offlineWriter, { ...assignment, reader: reader([{ sentence: 0, words: "", reason: "No." }]) });
     expect(strict).toHaveLength(2);
     expect(strict.at(-1)!.report.clean).toBe(false);

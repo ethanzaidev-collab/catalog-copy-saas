@@ -14,11 +14,12 @@ import {
   type SegmentPath,
   type Voice,
 } from "../types";
-import type { SecondReader, Writer } from "./types";
+import type { SecondReader, Tokens, Writer } from "./types";
 
 export interface Draft {
   copy: Copy;
   report: Report;
+  tokens?: Tokens;
 }
 
 export interface Assignment {
@@ -49,29 +50,37 @@ export function trimToFit(copy: Copy, channel: Channel): Copy {
   return { ...copy, bullets: (bullets.length >= channel.bullets.min ? bullets : copy.bullets).slice(0, channel.bullets.max), description };
 }
 
+const added = (...parts: (Tokens | undefined)[]): { tokens?: Tokens } => {
+  const known = parts.filter((part) => part !== undefined);
+  if (known.length === 0) return {};
+  return { tokens: { input: known.reduce((sum, part) => sum + part.input, 0), output: known.reduce((sum, part) => sum + part.output, 0) } };
+};
+
 const short = (text: string, max: number) => [...cleanText(text)].slice(0, max).join("");
 
 /** The reader's answer is untrusted: an objection to a sentence that is not there is dropped, and nothing else is read from it. */
-export async function secondReading(reader: SecondReader, facts: ProductFacts, copy: Copy): Promise<Objection[]> {
+export async function secondReading(reader: SecondReader, facts: ProductFacts, copy: Copy): Promise<{ objections: Objection[]; tokens?: Tokens }> {
   const sentences = segmentsOf(copy).map(({ segment }) => segment.text);
-  const answer = await reader.read({ facts, sentences });
-  return answer.flatMap(({ sentence, words, reason }) => {
+  const { wrong, tokens } = await reader.read({ facts, sentences });
+  const objections = wrong.flatMap(({ sentence, words, reason }) => {
     const text = sentences[sentence];
     return text ? [{ sentence: text, words: text.includes(words) ? words : "", reason: short(reason, 200) || "No reason given.", by: "model" as const }] : [];
   });
+  return { objections, ...(tokens ? { tokens } : {}) };
 }
 
 /** Earlier objections stay with the sentences they were made about. */
-async function checked(copy: Copy, { facts, channel, voice, reader }: Assignment, earlier: Objection[] = []): Promise<Draft> {
-  const objections = [...earlier, ...(reader ? await secondReading(reader, facts, copy) : [])];
-  return { copy, report: withObjections(checkCopy(copy, facts, channel, voice), copy, objections) };
+async function checked(copy: Copy, { facts, channel, voice, reader }: Assignment, spent: Tokens | undefined, earlier: Objection[] = []): Promise<Draft> {
+  const second = reader ? await secondReading(reader, facts, copy) : undefined;
+  const report = withObjections(checkCopy(copy, facts, channel, voice), copy, [...earlier, ...(second?.objections ?? [])]);
+  return { copy, report, ...added(spent, second?.tokens) };
 }
 
 export async function produce(writer: Writer, assignment: Assignment): Promise<Draft[]> {
   const { facts, channel, voice } = assignment;
   const attempt = async (previous?: Draft): Promise<Draft> => {
-    const written = await writer.write({ facts, channel, voice, ...(previous ? { previous: previous.copy, problems: problemsOf(previous) } : {}) });
-    return checked(trimToFit(cleanCopy(written), channel), assignment);
+    const { copy, tokens } = await writer.write({ facts, channel, voice, ...(previous ? { previous: previous.copy, problems: problemsOf(previous) } : {}) });
+    return checked(trimToFit(cleanCopy(copy), channel), assignment, tokens);
   };
   const first = await attempt();
   if (first.report.clean) return [first];
@@ -84,10 +93,11 @@ export async function produceRewrite(writer: Writer, assignment: Assignment, pre
   let current = previous;
   let best: Draft | undefined;
   for (let attempt = 0; attempt < 2; attempt++) {
-    const segment = await writer.rewrite({ facts, channel, voice, previous: current.copy, path, problems: problemsOf(current).filter((line) => line.startsWith(`${path}:`)) });
+    const { segment, tokens } = await writer.rewrite({ facts, channel, voice, previous: current.copy, path, problems: problemsOf(current).filter((line) => line.startsWith(`${path}:`)) });
     const text = cleanText(segment.text);
     if (!text || segmentsOf(current.copy).some((part) => part.segment.text === text)) break;
-    current = await checked(withPart(current.copy, path, { text, sources: [...new Set(segment.sources)] }), assignment, previous.report.objections);
+    const next = await checked(withPart(current.copy, path, { text, sources: [...new Set(segment.sources)] }), assignment, tokens, previous.report.objections);
+    current = { ...next, ...added(best?.tokens, next.tokens) };
     best = current;
     if (current.report.segments.find((part) => part.path === path)!.marks.every((mark) => mark.status === "supported")) break;
   }

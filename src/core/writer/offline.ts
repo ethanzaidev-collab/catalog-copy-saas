@@ -27,11 +27,11 @@ const PLANTED: Record<string, string[]> = {
 const PLANTED_ANYWHERE = ["Customers love it.", "Our best seller.", "Rated 4.9 stars."];
 
 const OPENERS: Record<Voice["tone"], string[]> = {
-  plain: ["The {name} is made for everyday use.", "The {name} is a simple choice for every day.", "A practical piece for the home: the {name}."],
+  plain: ["The {name} is made for everyday use.", "The {name} is a simple choice for every day.", "Simple and practical: the {name}."],
   warm: ["Meet the {name}, a good friend for slow mornings.", "The {name} brings a warm touch to your day.", "Make room for the {name}."],
   crisp: ["{name}. Simple and good looking.", "The {name}, plain and simple.", "{name}. Good looking and straightforward."],
 };
-const FILLERS = ["A simple shape that suits many rooms.", "A calm look for every day.", "A thoughtful gift for a friend."];
+const FILLERS = ["For every day of the week.", "A calm look for every day.", "A thoughtful gift for a friend."];
 
 /** A stable number from 0 to 1 for this product and purpose. */
 function draw(facts: ProductFacts, purpose: string): number {
@@ -160,6 +160,6 @@ function rewrite({ facts, channel, voice, previous, path }: RewriteRequest): Seg
 export const offlineWriter: Writer = {
   provider: "offline",
   model: "offline stand-in",
-  write: async (request) => write(request),
-  rewrite: async (request) => rewrite(request),
+  write: async (request) => ({ copy: write(request) }),
+  rewrite: async (request) => ({ segment: rewrite(request) }),
 };

@@ -12,3 +12,11 @@ export async function createTeam(_: { problem?: string }, form: FormData): Promi
   if (!result.ok) return { problem: result.message };
   redirect(`/t/${result.data.slug}/products/import`);
 }
+
+export async function answerInvitation(invitationId: string, _: { problem?: string }, form: FormData): Promise<{ problem?: string }> {
+  const accept = form.get("answer") === "accept";
+  const personName = String(form.get("personName") ?? "").trim();
+  const result = await actOwn(operations.answerInvitation, { invitationId, accept, ...(accept && personName ? { personName } : {}) });
+  if (!result.ok) return { problem: result.message };
+  redirect(result.data.slug ? `/t/${result.data.slug}` : "/teams");
+}
