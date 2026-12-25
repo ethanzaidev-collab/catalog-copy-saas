@@ -2,10 +2,12 @@
  * The sign-in with ChatGPT and the requests on a plan, against a server on this machine that keeps to OpenAI's
  * published contract and turns away whatever does not. Nothing here has been sent to OpenAI.
  */
+import { execFile, spawnSync } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import path from "node:path";
+import { promisify } from "node:util";
 import { exportJWK, generateKeyPair, SignJWT, type CryptoKey } from "jose";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { DEFAULT_VOICE } from "@/core/types";
@@ -26,7 +28,7 @@ let services: Services;
 let grants: Map<string, { challenge: string; redirect: string; nonce: string; client: string }>;
 let refreshable: Set<string>;
 let good: Set<string>;
-let world: { named?: string; scope: string; subject: string; identity: Record<string, unknown>; forged: boolean; lives: number; refresh?: { status: number; body: unknown }; events: (() => { status?: number; body?: unknown; events?: object[] })[] };
+let world: { duringRenewal?: () => void; hold?: Promise<"go on" | "drop">; named?: string; scope: string; subject: string; identity: Record<string, unknown>; forged: boolean; lives: number; refresh?: { status: number; body: unknown }; events: (() => { status?: number; body?: unknown; events?: object[] })[] };
 let seen: { path: string; fields: URLSearchParams; body: Record<string, unknown> }[];
 
 const issue = () => {
@@ -54,6 +56,10 @@ const server = createServer(async (request, response) => {
   if (request.url === "/token") {
     if (fields.get("resource") !== services.api) return reply(400, { error: "invalid_target" });
     if (fields.get("grant_type") === "refresh_token") {
+      world.duringRenewal?.();
+      const { hold } = world;
+      world.hold = undefined;
+      if ((await hold) === "drop") return reply(503, {});
       if (world.refresh) return reply(world.refresh.status, world.refresh.body);
       // Good once: the second use of the same token is refused.
       return refreshable.delete(fields.get("refresh_token")!) ? reply(200, issue()) : reply(400, { error: { code: "refresh_token_reused" } });
@@ -263,13 +269,132 @@ test("two processes do not both use the same refresh token", async () => {
   expect(stored().tokens!.access).toBe(tokens[0]);
 });
 
-test("a lock left behind by a process that died does not shut everybody out", async () => {
+const gone = () => spawnSync(process.execPath, ["-e", ""]).pid!;
+const run = promisify(execFile);
+
+/** Processes of their own, which all ask for a token at the same moment. */
+async function together(count: number, lock = "") {
+  const at = String(Date.now() + 1_500);
+  const each = Array.from({ length: count }, () => run(process.execPath, ["--import", "tsx", "tests/support/plan-process.ts", file, JSON.stringify(services), at, lock]));
+  return (await Promise.all(each)).map(({ stdout }) => stdout.trim());
+}
+
+// The kernel's lock exists on Linux and Windows. Elsewhere this would test the lock file with more than it promises.
+test.runIf(new Session().lock === "kernel")("six processes at the same moment: one of them renews, all get the new token", async () => {
   world.lives = 60;
-  const session = await signedIn();
-  writeFileSync(`${file}.lock`, "");
-  utimesSync(`${file}.lock`, new Date(Date.now() - 120_000), new Date(Date.now() - 120_000));
+  await signedIn();
+  world.lives = 3600;
+  const tokens = await together(6);
+  expect(new Set(tokens)).toEqual(new Set([stored().tokens!.access]));
+  expect(seen.filter(({ path }) => path === "/token")).toHaveLength(1);
+  expect(readdirSync(folder)).toEqual(["plan.json"]);
+});
+
+test("with a lock file, two processes at the same moment and a dead one's lock in the way", async () => {
+  world.lives = 60;
+  await signedIn();
+  world.lives = 3600;
+  writeFileSync(`${file}.lock`, `${gone()} left-behind`);
+  const tokens = await together(2, "file");
+  expect(new Set(tokens)).toEqual(new Set([stored().tokens!.access]));
+  expect(seen.filter(({ path }) => path === "/token")).toHaveLength(1);
+  expect(readdirSync(folder)).toEqual(["plan.json"]);
+});
+
+const inside = async () => {
+  while (!seen.some(({ path }) => path === "/token")) await new Promise((resolve) => setTimeout(resolve, 20));
+};
+
+test.runIf(new Session().lock === "kernel")("the kernel's lock: others wait while a renewal is on its way, and a killed process leaves nothing in the way", async () => {
+  world.lives = 60;
+  const session = new Session(file, services, 300);
+  await login(session);
+  world.lives = 3600;
+  seen.length = 0;
+  let answer!: (how: "go on" | "drop") => void;
+  world.hold = new Promise((resolve) => (answer = resolve));
+  const first = new Session(file, services).token();
+  await inside();
+  expect((await problem(session.token()))?.message).toMatch(/Another process is busy/);
+  answer("go on");
+  expect(await session.token()).toBe(await first);
+  expect(seen.filter(({ path }) => path === "/token")).toHaveLength(1);
+
+  // A sign-in kept in another file has a lock of its own.
+  world.lives = 60;
+  const elsewhere = new Session(path.join(folder, "other.json"), services, 300);
+  await login(elsewhere);
+  await login(session);
+  world.lives = 3600;
+  seen.length = 0;
+  world.hold = new Promise((resolve) => (answer = resolve));
+  const busy = session.token();
+  await inside();
+  expect(await elsewhere.token()).not.toBe(stored().tokens!.access);
+  answer("go on");
+  await busy;
+  rmSync(elsewhere.file);
+
+  // Now the one in the middle of it is another process, and it is killed there. Its request is never answered.
+  world.lives = 60;
+  await login(session);
+  world.lives = 3600;
+  seen.length = 0;
+  world.hold = new Promise((resolve) => (answer = resolve));
+  const killed = run(process.execPath, ["--import", "tsx", "tests/support/plan-process.ts", file, JSON.stringify(services), "0"]);
+  // That it ends badly is the point.
+  killed.catch(() => undefined);
+  const { child } = killed;
+  await inside();
+  const ended = new Promise((resolve) => child.once("exit", resolve));
+  child.kill("SIGKILL");
+  await ended;
+  answer("drop");
   expect(await session.token()).toBe(stored().tokens!.access);
-  expect(existsSync(`${file}.lock`)).toBe(false);
+  expect(readdirSync(folder)).toEqual(["plan.json"]);
+});
+
+test("the lock of a process that is gone is taken at once; an old one of unknown origin too", async () => {
+  for (const [content, minutesAgo] of [[`${gone()} x`, 0], ["", 10], [`${process.pid} hangs`, 10]] as const) {
+    world.lives = 60;
+    const session = new Session(file, services, 300, "file");
+    await login(session);
+    world.lives = 3600;
+    writeFileSync(`${file}.lock`, content);
+    const then = new Date(Date.now() - minutesAgo * 60_000);
+    utimesSync(`${file}.lock`, then, then);
+    expect(await session.token()).toBe(stored().tokens!.access);
+    expect(existsSync(`${file}.lock`)).toBe(false);
+  }
+});
+
+test("whoever was taken for gone does not remove the lock of who came after", async () => {
+  world.lives = 60;
+  const session = new Session(file, services, 300, "file");
+  await login(session);
+  world.duringRenewal = () => writeFileSync(`${file}.lock`, "1 the-next-one");
+  await session.token();
+  expect(readFileSync(`${file}.lock`, "utf8")).toBe("1 the-next-one");
+});
+
+test("the lock of a process that is alive is waited for, and never taken", async () => {
+  world.lives = 60;
+  const session = new Session(file, services, 400, "file");
+  await login(session);
+  seen.length = 0;
+  // The second one does not say whose it is. It is new, so somebody is at work.
+  let theirs = "";
+  for (theirs of ["no number in here", `${process.pid} somebody-else`]) {
+    writeFileSync(`${file}.lock`, theirs);
+    expect((await problem(session.token()))?.message).toMatch(/Another process is busy/);
+    expect(readFileSync(`${file}.lock`, "utf8")).toBe(theirs);
+    expect(seen).toHaveLength(0);
+  }
+  // Once they are done, it goes on.
+  setTimeout(() => rmSync(`${file}.lock`), 150);
+  expect(await session.token()).toBe(stored().tokens!.access);
+  expect(seen.filter(({ path }) => path === "/token")).toHaveLength(1);
+  expect(readdirSync(folder)).toEqual(["plan.json"]);
 });
 
 test("a sign-in that has ended is forgotten; one that could not be renewed just now is kept", async () => {

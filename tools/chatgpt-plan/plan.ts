@@ -10,8 +10,9 @@
  * secret. The first sign-in registers this copy of the app as an agent the person names and approves in the browser.
  */
 import { createHash, randomBytes, randomUUID } from "node:crypto";
-import { mkdir, open as openFile, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
+import { link, mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { createServer, type Server } from "node:http";
+import { createServer as createSocket } from "node:net";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { createRemoteJWKSet, jwtVerify } from "jose";
@@ -41,6 +42,19 @@ const CALLBACK = "/auth/callback";
 const PORTS = [1455, 1456, 1457, 1458, 1459, 1460];
 const RENEW_BEFORE = 5 * 60_000;
 const SIGN_IN = "Run `npm run plan login`.";
+/** Signing out waits for OpenAI twice, half a minute each at most. Twice that, and the holder is not coming back. */
+const LOCK_TOO_OLD = 120_000;
+
+/** Whether a process with this number exists. When that cannot be told, it is taken to exist. */
+function runs(pid: number): boolean {
+  if (!Number.isInteger(pid) || pid <= 0) return true;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code !== "ESRCH";
+  }
+}
 export const USAGE = "https://chatgpt.com/settings/usage";
 /** These say that the refresh token is of no use any more. Anything else may pass, and then the token is kept. */
 const LOST = new Set(["invalid_grant", "invalid_refresh_token", "token_expired", "refresh_token_expired", "refresh_token_invalidated", "refresh_token_reused"]);
@@ -109,6 +123,10 @@ export class Session {
   constructor(
     readonly file = ".data/chatgpt-plan.json",
     readonly services: Services = OPENAI,
+    /** How long to wait for another process that is busy with the sign-in. */
+    readonly patience = 45_000,
+    /** How processes keep out of each other's way: see #alone. */
+    readonly lock: "kernel" | "file" = process.platform === "linux" || process.platform === "win32" ? "kernel" : "file",
   ) {}
 
   async read(): Promise<Saved | undefined> {
@@ -228,30 +246,75 @@ export class Session {
 
   /**
    * One process at a time. A renewal replaces the refresh token, and using the old one a second time ends the sign-in.
-   * A lock file is as good as this needs to be for one person on one machine: two processes that find the same
-   * forgotten lock at the same moment can still both get in.
+   *
+   * On Linux and Windows the lock is a name the kernel holds for a process and gives back the moment that process
+   * ends, however it ends. Nothing is left behind, so nothing ever has to be cleared away, and that is the whole
+   * point: with six processes starting at once, a lock file with clearing away let two of them in, 7 times in 15.
+   * Elsewhere (macOS has no such name without a file) the lock file is all there is: see #withLockFile.
    */
   async #alone<Result>(work: () => Promise<Result>): Promise<Result> {
-    const lock = `${this.file}.lock`;
-    await mkdir(path.dirname(this.file), { recursive: true });
-    for (let waited = 0; ; waited += 100) {
-      try {
-        await (await openFile(lock, "wx")).close();
-        break;
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
-        // Nothing done in here takes a minute, so an older lock is from a process that died.
-        const age = await stat(lock).then(({ mtimeMs }) => Date.now() - mtimeMs, () => 0);
-        if (age > 60_000) await rm(lock, { force: true });
-        else if (waited > 45_000) throw new PlanError("Another process is busy with the sign-in. Try again in a moment.");
-        else await sleep(100);
+    if (this.lock === "file") return this.#withLockFile(work);
+    const id = createHash("sha256").update(path.resolve(this.file)).digest("hex").slice(0, 24);
+    // An abstract socket on Linux, a named pipe on Windows. Neither is a file, and neither is a port.
+    const name = process.platform === "win32" ? `\\\\.\\pipe\\factseam-plan-${id}` : `\0factseam-plan-${id}`;
+    for (const until = Date.now() + this.patience; ; ) {
+      const gate = createSocket();
+      const held = await new Promise<boolean>((resolve) => {
+        gate.once("error", () => resolve(false));
+        gate.listen(name, () => resolve(true));
+      });
+      if (held) {
+        try {
+          return await work();
+        } finally {
+          await new Promise((resolve) => gate.close(resolve));
+        }
       }
+      if (Date.now() > until) throw new PlanError("Another process is busy with the sign-in. Try again in a moment.");
+      await sleep(50);
+    }
+  }
+
+  /**
+   * The lock as a file that says who holds it. It appears with its content in one step (a link), so nobody reads half
+   * of one. A lock whose process is gone, or that is older than anything done here can take, is moved away before it
+   * is removed: moving happens to one of those who try and to none of the others. Whoever moved a lock that turns out
+   * to be a new one, made between the look and the grab, puts it back.
+   * This keeps two processes apart. Three at the very same moment can still get two of them in.
+   */
+  async #withLockFile<Result>(work: () => Promise<Result>): Promise<Result> {
+    const lock = `${this.file}.lock`;
+    const mine = `${process.pid} ${randomUUID()}`;
+    await mkdir(path.dirname(this.file), { recursive: true });
+    for (const until = Date.now() + this.patience; ; ) {
+      const draft = `${lock}.${randomUUID()}`;
+      await writeFile(draft, mine, { mode: 0o600, flag: "wx" });
+      const held = await link(draft, lock).then(() => true, () => false);
+      await rm(draft, { force: true });
+      if (held) break;
+      if (await this.#clearedAway(lock)) continue;
+      if (Date.now() > until) throw new PlanError("Another process is busy with the sign-in. Try again in a moment.");
+      await sleep(50);
     }
     try {
       return await work();
     } finally {
-      await rm(lock, { force: true });
+      // Not if somebody took it for abandoned: then it is theirs now.
+      if ((await readFile(lock, "utf8").catch(() => "")) === mine) await rm(lock, { force: true });
     }
+  }
+
+  /** True when the lock is gone, by this hand or another, so that it is worth trying again at once. */
+  async #clearedAway(lock: string): Promise<boolean> {
+    const seen = await readFile(lock, "utf8").catch(() => undefined);
+    if (seen === undefined) return true;
+    const age = await stat(lock).then(({ mtimeMs }) => Date.now() - mtimeMs, () => 0);
+    if (runs(Number.parseInt(seen, 10)) && age < LOCK_TOO_OLD) return false;
+    const aside = `${lock}.${randomUUID()}`;
+    if (!(await rename(lock, aside).then(() => true, () => false))) return true;
+    if ((await readFile(aside, "utf8").catch(() => seen)) !== seen) await link(aside, lock).catch(() => undefined);
+    await rm(aside, { force: true });
+    return true;
   }
 
   /**
