@@ -8,8 +8,10 @@
  */
 const FORMULA_START = /^[\s\u00a0\ufeff]*[=+\-@＝＋－＠\t\r\n]/u;
 
+export const startsFormula = (value: string): boolean => FORMULA_START.test(value);
+
 export function safeCell(value: string): string {
-  const text = FORMULA_START.test(value) ? `'${value}` : value;
+  const text = startsFormula(value) ? `'${value}` : value;
   return `"${text.replaceAll('"', '""')}"`;
 }
 

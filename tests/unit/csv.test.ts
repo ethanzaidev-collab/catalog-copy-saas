@@ -3,7 +3,7 @@ import { parse } from "csv-parse/sync";
 import iconv from "iconv-lite";
 import { describe, expect, test } from "vitest";
 import { checkMapping, decode, FileError, readProducts, readTable, suggestMapping } from "@/core/csv/read";
-import { googleFeed } from "@/core/csv/feed";
+import { feedProblem, googleFeed } from "@/core/csv/feed";
 import { safeCell, toCsv } from "@/core/csv/write";
 
 const read = (text: string) => {
@@ -95,6 +95,48 @@ describe("mapping", () => {
     for (const wrong of [{ sku: 9 }, { name: -1 }, { attributes: [3] }, { attributes: [1] }, { attributes: [2, 2] }, { category: 0 }, { sku: 0.5 }, { currentTitle: 1 }, { currentBullets: [2] }, { currentDescription: 9 }]) {
       expect(checkMapping({ ...base, ...wrong }, headers), JSON.stringify(wrong)).toBeTypeOf("string");
     }
+  });
+});
+
+test("a row of the tag is a short value: a long one keeps its product out, and says which column it was", () => {
+  const text = `SKU,Name,Category,Material,Description\nA-1,Mug,Drinkware,${"x".repeat(500)},${"y".repeat(5000)}\nA-2,Cup,Drinkware,${"x".repeat(501)},short\nA-3,Jug,${"z".repeat(501)},Glass,\n`;
+  const { products, report } = read(text);
+  expect(products.map(({ sku }) => sku)).toEqual(["A-1"]);
+  expect(report.skipped.map(({ message }) => message)).toEqual([expect.stringMatching(/^A-2: “Material” is longer than 500 characters/), expect.stringMatching(/^A-3: “Category” is longer than 500/)]);
+});
+
+describe("the Google file, read the way a spreadsheet or an importer reads it", () => {
+  const readFeed = (text: string) => parse(text, { delimiter: "\t", relax_quotes: true }) as string[][];
+  const human = { title: false, bullets: false, description: false };
+
+  test("a value that begins with a quotation mark stays one cell and does not swallow what follows", () => {
+    const rows = readFeed(googleFeed([{ id: '"A', title: '"Mug', description: '"Open and never closed', ai: human }, { id: "B", title: 'Pan 12" wide', description: "Plain", ai: human }]));
+    expect(rows.slice(1)).toEqual([['"A', '"Mug', "", '"Open and never closed', ""], ["B", 'Pan 12" wide', "", "Plain", ""]]);
+  });
+
+  test("whatever is in the text, every product is one row of five cells with its own text in them", () => {
+    const text = fc.string({ unit: fc.constantFrom("\t", "\n", "\r", '"', ":", "a", ",", " ") });
+    fc.assert(
+      fc.property(text, text, text, (id, title, description) => {
+        const flat = (value: string) => value.replace(/[\t\r\n]+/g, " ");
+        const rows = readFeed(googleFeed([{ id, title, description, ai: human }, { id: "last", title: "t", description: "d", ai: human }]));
+        // csv-parse drops a line that is nothing but white space, as an importer would.
+        if (flat(id).trim() === "" && flat(title).trim() === "" && flat(description).trim() === "") return;
+        expect(rows).toHaveLength(3);
+        expect(rows[1]).toEqual([flat(id), flat(title), "", flat(description), ""]);
+        expect(rows[2]).toEqual(["last", "t", "", "d", ""]);
+      }),
+    );
+  });
+
+  test.each(["=1+1", "+1", "-A1", "@SUM(A1)", " =cmd|' /C calc'!A0", "＝1", "\t=1"])("a cell that would run as a formula keeps the file from being made: %j", (formula) => {
+    const row = { id: "M-1", title: "Mug", description: "Plain", ai: human };
+    expect(feedProblem({ ...row, id: formula })).toMatch(/^The SKU .* formula/);
+    expect(feedProblem({ ...row, title: formula })).toMatch(/^The title of M-1 .* formula/);
+    expect(feedProblem({ ...row, description: formula })).toMatch(/^The description of M-1 .* formula/);
+    // A labelled cell begins with its label, so there it is only text.
+    expect(feedProblem({ ...row, title: formula, description: formula, ai: { title: true, bullets: true, description: true } })).toBeUndefined();
+    expect(googleFeed([{ ...row, title: formula, ai: { ...human, title: true } }]).split("\n")[1]!.split("\t")[2]).toMatch(/^trained_algorithmic_media:"/);
   });
 });
 

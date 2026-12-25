@@ -60,7 +60,8 @@ What can go wrong in a product like this, and what stands in its way:
 | Something happens twice: a double click, a job that runs again, a message from the payment provider that is repeated | One row per paid product, one stored id per message, and a version on everything a person decides. Approving twice at once is recorded once | `tests/db/billing.test.ts`, `flow.test.ts`, `members.test.ts` |
 | A team writes more than it paid for | Count and allowance sit in one row with a check constraint, so many workers at once cannot take more than there is | `tests/db/billing.test.ts` |
 | Real money moves | A live payment key anywhere in the environment stops the app from starting, and a message in live mode is refused even with a good signature | `tests/unit/env.test.ts`, `tests/db/billing.test.ts` |
-| An exported file runs as a formula in somebody's spreadsheet | Every cell that could begin one is defused | `tests/unit/csv.test.ts`, `tests/db/flow.test.ts` |
+| An exported file runs as a formula in somebody's spreadsheet | In the CSV, every cell that could begin one gets an apostrophe in front. The Google file must reach Google unchanged, so it is not made while an id or a text in it begins that way | `tests/unit/csv.test.ts`, `tests/db/flow.test.ts`, `tests/db/hostile.test.ts` |
+| One team keeps the server busy for all the others | The check takes time that grows with the square of a text's length, and it runs where every team's pages are made. A part of more than 2,000 characters, or what goes beyond 12,000 in one copy, is refused as a whole instead of read; no channel takes text of that length. A row of the product tag is at most 500 characters. Loops over many products let other requests in between | `tests/unit/gate.test.ts`, `tests/unit/csv.test.ts` |
 | Whoever runs the service reads the customers' products | The operator's page uses a database role with no right to products, copy or people | `tests/db/schema.test.ts` |
 
 ### The review
@@ -83,7 +84,7 @@ This is a review by the author and not a penetration test by somebody else.
 
 ## Results
 
-One blind run on 25 December 2026. Fresh Claude sessions got the prompts word for word as the app sends them and had seen neither the code nor the labels. Copy and second readings are by Claude Sonnet 5.6. Claude Opus 5.6 read all 2,034 sentences twice, in sessions that did not know of each other, and marked what the product data does not back; a third reading settled the 20 where the two disagreed. The rules and prompts were tuned on 40 other products and frozen in commit `7bff6db` before the held-out ones were answered.
+One blind run on 25 December 2026. Fresh Claude sessions got the prompts word for word as the app sends them and had seen neither the code nor the labels. Copy and second readings are by Claude Sonnet 5.6. Claude Opus 5.6 read all 2,034 sentences twice, in sessions that did not know of each other, and marked what the product data does not back; a third reading settled the 20 where the two disagreed. The rules and prompts were tuned on 40 other products and frozen in commit `7bff6db` before the held-out ones were answered. One thing was added to the check after the run, and not because of what it showed: text far longer than any channel takes is refused instead of read (see [the method](docs/evaluation.md)). It touches none of the answers, and the replay gives the same numbers.
 
 | Held-out set, 110 products | The app's prompt | An ordinary short prompt |
 | --- | --- | --- |
@@ -165,7 +166,7 @@ docker compose --profile contract up -d stripe-mock
 npm run test:contract   # our payment calls and the stand-in's answers against Stripe's API description
 ```
 
-On 25 December 2026: 1,072 unit and PostgreSQL tests pass and 23 are skipped on purpose (operations that take no id have no "another team's id" case to run), 14 payment contract tests, and 20 end-to-end tests. CI runs all of it on Node.js 22 and 24, and builds and starts the container image.
+On 25 December 2026: 1,086 unit and PostgreSQL tests pass and 23 are skipped on purpose (operations that take no id have no "another team's id" case to run), 14 payment contract tests, and 20 end-to-end tests. CI runs all of it on Node.js 22 and 24, and builds and starts the container image.
 
 The tests were themselves tested: for each part, lines were broken on purpose to see that a test fails. The last rounds were 31 changes to the check and the operations, of which 30 turned a test red and one changed nothing a user could see, and 52 to the ChatGPT plan tool, of which 49 turned a test red and the three that did not got tests of their own.
 
@@ -180,6 +181,9 @@ The tests were themselves tested: for each part, lines were broken on purpose to
 - The shop is a stand-in on the same machine. There is no connection to a real shop system.
 - Deleting a team keeps the accounts of its members, because they may belong to other teams. There is no page yet to delete an account. The payment provider keeps its own records of past payments.
 - Every new team starts with free credits, and one person can create five teams a day. Nothing else stops somebody from collecting them.
+- Anybody can ask for a sign-in link to any address: five for one address in 15 minutes, 500 an hour in all. Whoever uses up the 500 keeps everybody else from signing in for the rest of that hour. The app cannot tell callers apart by network address, so a limit of that kind has to sit in front of it.
+- A batch page lists at most 5,000 products. A batch over the whole catalog of a team that imported several files can be larger. What comes after the first 5,000 is written, checked and exported like the rest, but the page does not list it.
+- The mail for an invitation can arrive twice if the worker stops between sending it and writing down that it was sent.
 - Copy is checked in English only.
 - The Google file follows the published format and has not been uploaded to Merchant Center. It holds the id, title and description; the other fields Google needs have to come from the shop's main feed.
 - The sales channels, their limits, the plans and their prices are invented.

@@ -38,7 +38,8 @@ Two labellers read every text without knowing who wrote it or what the check sai
 
 1. The rules were tuned on the 40, and on copy for 40 further products that nobody labelled, to find harmless words the lists did not know.
 2. The rules, word lists and prompts were frozen in commit `7bff6db`. At that point nobody had answered a prompt of the 110.
-3. The held-out set was answered once (`710e64c`). Nothing in the check or the prompts has been changed since.
+3. The held-out set was answered once (`710e64c`). The prompts and the word lists have not been changed since.
+4. One thing was added to the check afterwards, on 25 December 2026, and not because of anything the held-out set showed: a limit on how much text is read word by word. A part of more than 2,000 characters, or whatever goes beyond 12,000 in one copy, is refused as a whole, because reading it kept the server busy for seconds. The longest text a model wrote anywhere in this evaluation has 357 characters, so no answer is touched by it, and the replay gives the same numbers before and after.
 
 ## Results on the held-out set
 

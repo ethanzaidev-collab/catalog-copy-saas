@@ -23,6 +23,7 @@ import {
   type Report,
   type RuleId,
   type Segment,
+  type SegmentPath,
   type Voice,
 } from "../types";
 import { quantities, sameQuantity, type Quantity } from "./measure";
@@ -669,7 +670,10 @@ export function checkLimits(copy: Copy, channel: Channel, voice: Voice): LimitPr
     });
   }
   const terms = [...channel.bannedTerms, ...voice.avoid];
+  const unread = unreadParts(copy);
   for (const { path, segment } of segmentsOf(copy)) {
+    // Refused as a whole already, whatever words are in it.
+    if (unread.has(path)) continue;
     const list = words(segment.text);
     for (const term of terms) {
       const hit = findTerm(list, term).length > 0;
@@ -689,15 +693,42 @@ export function cleanCopy(copy: Copy): Copy {
   };
 }
 
+/**
+ * How much is read word by word, in characters: one part, and all parts of one copy together.
+ *
+ * Reading a part takes time that grows with the square of its length, and it happens on a server that every
+ * team shares: 81 parts of 5,000 characters kept it busy for twelve seconds. The largest channel takes 600
+ * characters of description, so copy beyond these limits could not be approved in any case. It is marked as a
+ * whole and waits for a person, which is the answer the check gives to anything it cannot vouch for.
+ */
+export const CHECK_LIMITS = { part: 2_000, copy: 12_000 };
+
+/** The parts that are not read, each with the reason. Parts are read in their order until the copy's share is used up. */
+function unreadParts(copy: Copy): Map<SegmentPath, Mark> {
+  const refused = new Map<SegmentPath, Mark>();
+  const number = (value: number) => value.toLocaleString("en-US");
+  let read = 0;
+  for (const { path, segment } of segmentsOf(copy)) {
+    const { length } = segment.text;
+    const message =
+      length > CHECK_LIMITS.part
+        ? `This part has ${number(length)} characters. More than ${number(CHECK_LIMITS.part)} in one part are not checked: shorten it, or split it.`
+        : read + length > CHECK_LIMITS.copy
+          ? `The copy is longer than ${number(CHECK_LIMITS.copy)} characters in all. From here on it was not checked: shorten it.`
+          : undefined;
+    if (message) refused.set(path, { start: 0, end: length, status: "unsupported", rule: "too-long", message, never: true });
+    else read += length;
+  }
+  return refused;
+}
+
 export function checkCopy(copy: Copy, facts: ProductFacts, channel: Channel, voice: Voice): Report {
   const rows = facts.fields.map((field) => readRow(field, facts));
   const rules = claimRules(facts.category);
   const neutral = neutralWords(facts.category);
   const banned = [...channel.bannedTerms, ...voice.avoid];
-  const segments = segmentsOf(copy).map(({ path, segment }) => ({
-    path,
-    marks: new SegmentCheck(segment, facts, rows, neutral, rules, banned).run(),
-  }));
+  const unread = unreadParts(copy);
+  const segments = segmentsOf(copy).map(({ path, segment }) => ({ path, marks: unread.has(path) ? [unread.get(path)!] : new SegmentCheck(segment, facts, rows, neutral, rules, banned).run() }));
   return summed(segments, checkLimits(copy, channel, voice));
 }
 

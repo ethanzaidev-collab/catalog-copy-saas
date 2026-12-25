@@ -134,9 +134,18 @@ describe("a product file with such texts in every column", () => {
         expect(lines.length, kind).toBeGreaterThan(items.length / 4);
         for (const line of lines) expect(line).toHaveLength(head!.length);
         expect(lines.flat().filter((cell) => /^\s*[=+@\-＝＋－＠\t\r\n]/u.test(cell))).toEqual([]);
-        const { text } = await executeInTeam(operations.exportBatch, owner, slug, { batchId, format: "google" });
-        for (const line of text.replace(/\n$/, "").split("\n")) expect(line.split("\t"), line).toHaveLength(5);
-        expect(text).not.toContain("\r");
+        // An apostrophe in front, as in the CSV, would change the id Google is given. So this file is either safe as it is, or not made.
+        const google = await executeInTeam(operations.exportBatch, owner, slug, { batchId, format: "google" }).then(({ text }) => text, (error: unknown) => error);
+        if (typeof google === "string") {
+          expect(google).not.toContain("\r");
+          const cells = parse(google, { delimiter: "\t", relax_quotes: true }) as string[][];
+          expect(cells).toHaveLength(lines.length + 1);
+          for (const [id, title, , description] of cells.slice(1)) expect([id, title, description].filter((cell) => /^\s*[=+@\-＝＋－＠]/u.test(cell ?? ""))).toEqual([]);
+          for (const line of cells) expect(line).toHaveLength(5);
+        } else {
+          expect(google).toBeInstanceOf(OperationError);
+          expect((google as Error).message).toMatch(/read it as a formula/);
+        }
       }
     }
     for (const operation of [operations.exportRecord, operations.exportReadiness]) {

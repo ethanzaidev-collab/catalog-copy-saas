@@ -40,7 +40,9 @@ export type RuleId =
   /** The words are harmless one by one, the sentence is a promise. */
   | "promise"
   /** A second reader, a model or a person, objected. */
-  | "objection";
+  | "objection"
+  /** Too long to be read word by word. No channel takes a text of that length, so nothing is lost by saying no. */
+  | "too-long";
 
 export type Mark =
   | { start: number; end: number; status: "supported"; field: string }

@@ -141,7 +141,8 @@ export const keyHash = (key: string): string => createHash("sha256").update(key)
 
 /** A program instead of a person: the key says which team, and only operations marked for it can be reached. */
 export async function executeWithKey<Schema extends z.ZodType, Output>(operation: TeamOperation<Schema, Output>, authorization: string | null, input: unknown): Promise<Output> {
-  if (!operation.api) throw new Error(`${operation.name} is not part of the API`);
+  // A key is no more than a reviewer. Marking an operation for the API must not hand it more than that.
+  if (!operation.api || !operation.roles.includes("reviewer")) throw new Error(`${operation.name} is not part of the API`);
   const refused = () => new OperationError("unauthenticated", "Send a valid API key as “Authorization: Bearer fsk_…”.");
   const key = /^Bearer (fsk_[\w-]{32})$/.exec(authorization ?? "")?.[1];
   if (!key) throw refused();

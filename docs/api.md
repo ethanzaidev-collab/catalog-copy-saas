@@ -64,7 +64,7 @@ curl http://localhost:8250/api/v1/check \
 }
 ```
 
-`part` is `title`, `bullets.0` or `description.0`, counted from zero; the description is split into sentences. `limits` lists what is too long, too short or not allowed by the rule set. `clean` is true when both lists are empty.
+`part` is `title`, `bullets.0` or `description.0`, counted from zero; the description is split into sentences. A part of more than 2,000 characters, and what goes beyond 12,000 in one request, is not read word by word: it comes back as one finding with the rule `too-long`. `limits` lists what is too long, too short or not allowed by the rule set. `clean` is true when both lists are empty.
 
 ## Read approved copy
 

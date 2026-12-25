@@ -10,6 +10,8 @@ export const FILE_LIMITS = {
   rows: 5_000,
   columns: 100,
   cell: 5_000,
+  /** A row of the tag. Long text belongs in the description, which is read as notes and trusted least. */
+  value: 500,
   sku: 80,
   name: 300,
   label: 80,
@@ -228,6 +230,11 @@ export function readProducts(text: string, delimiter: string, headers: string[],
     const earlier = firstSeen.get(sku);
     if (earlier !== undefined) {
       skip(`${sku} is already in line ${earlier}. The first one was kept.`);
+      continue;
+    }
+    const long = [mapping.category, ...mapping.attributes].find((index) => lengthOf(cell(index)) > FILE_LIMITS.value);
+    if (long !== undefined && long !== null) {
+      skip(`${sku}: “${headers[long]}” is longer than ${FILE_LIMITS.value} characters. A row of the tag is a short value. Long text belongs in the description column.`);
       continue;
     }
     firstSeen.set(sku, line);

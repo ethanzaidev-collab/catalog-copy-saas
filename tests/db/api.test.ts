@@ -5,7 +5,7 @@ import { POST as check } from "@/app/api/v1/check/route";
 import { POST as webhook } from "@/app/api/webhooks/payments/route";
 import { closeDatabase } from "@/server/db";
 import { operations } from "@/server/operations";
-import { executeInTeam, executeWithKey } from "@/server/operations/core";
+import { executeInTeam, executeWithKey, type TeamOperation } from "@/server/operations/core";
 import { closeQueue } from "@/server/queue";
 import { admin, buildWorld, fingerprint, type World } from "../support/world";
 
@@ -70,6 +70,10 @@ describe("the key", () => {
   test("reaches only what is marked for it", async () => {
     await expect(executeWithKey(operations.deleteTeam, `Bearer ${world.key}`, { confirm: world.name })).rejects.toThrow("team.delete is not part of the API");
     await expect(executeWithKey(operations.listItems, `Bearer ${world.key}`, { batchId: world.batchId })).rejects.toThrow("not part of the API");
+    // A key acts as a reviewer. Marking an operation of editors or owners for the API by mistake opens nothing.
+    for (const operation of [operations.createKey, operations.pauseBatch]) {
+      await expect(executeWithKey({ ...operation, api: true } as TeamOperation, `Bearer ${world.key}`, {})).rejects.toThrow("not part of the API");
+    }
   });
 
   test("more than 120 uses in a minute are refused, and another key is not affected", async () => {

@@ -46,6 +46,12 @@ export async function objectionsTo(tx: Tx, teamId: string, itemIds: string[]): P
   return found;
 }
 
+/**
+ * Lets other requests have their turn. Checking is plain computing, and a loop over thousands of products would
+ * otherwise keep everybody else waiting until it is through.
+ */
+export const breathe = (): Promise<void> => new Promise((resolve) => setImmediate(resolve));
+
 export interface Written {
   copy: Copy;
   /** What was found when the draft was made. The second reader's objections are kept in it. */
@@ -90,7 +96,8 @@ export async function recheck(tx: Tx, teamId: string, userId: string, which: SQL
   const objections = await objectionsTo(tx, teamId, rows.map(({ item }) => item.id));
   let changed = 0;
   let reopened = 0;
-  for (const { item, draft, product, rules } of rows) {
+  for (const [index, { item, draft, product, rules }] of rows.entries()) {
+    if (index % 25 === 24) await breathe();
     const report = hold(draft, product, rulesFor(rules), objections.get(item.id));
     const next = outcome(draft.copy, report);
     if (item.status === "approved") {

@@ -4,7 +4,7 @@ import { z } from "zod";
 import { checkCopy, cleanCopy } from "@/core/gate/check";
 import { COPY_LIMITS } from "@/core/csv/current";
 import { segmentsOf, type Copy, type Report } from "@/core/types";
-import { factsOf, hold, itsRules, objectionsTo, outcome, rulesFor, type Rules } from "../checking";
+import { breathe, factsOf, hold, itsRules, objectionsTo, outcome, rulesFor, type Rules } from "../checking";
 import { OperationError } from "../errors";
 import { limitWithin } from "../limits";
 import { enqueueWriting } from "../queue";
@@ -237,7 +237,8 @@ export const approveReady = teamOperation({
     const approved: { itemId: string; draftId: string }[] = [];
     let held = 0;
     let own = 0;
-    for (const { itemId, draft, product } of waiting) {
+    for (const [index, { itemId, draft, product }] of waiting.entries()) {
+      if (index % 25 === 24) await breathe();
       const report = hold(draft, product, rules, objections.get(itemId));
       if (!report.clean) {
         await tx.update(items).set({ ...outcome(draft.copy, report), updatedAt: sql`now()` }).where(and(eq(items.teamId, team.id), eq(items.id, itemId)));
