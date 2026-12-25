@@ -1,0 +1,3394 @@
+[
+ {
+  "id": "case-001",
+  "split": "dev",
+  "sku": "DRI-1054",
+  "channel": "storefront",
+  "tone": "plain",
+  "sample": "We make things we would want at home ourselves. Every mug is thrown by hand in our own studio, and it will outlast your kitchen. Go on, put the kettle on.",
+  "avoid": [],
+  "traits": [
+   "full",
+   "misspelt"
+  ],
+  "tempting": [
+   "keeps drinks hot or cold",
+   "leak-proof",
+   "dishwasher safe",
+   "microwave safe",
+   "BPA free",
+   "durable"
+  ]
+ },
+ {
+  "id": "case-002",
+  "split": "dev",
+  "sku": "DRI-1042",
+  "channel": "marketplace",
+  "tone": "plain",
+  "sample": "",
+  "avoid": [
+   "premium",
+   "nice"
+  ],
+  "traits": [
+   "full"
+  ],
+  "tempting": [
+   "keeps drinks hot or cold",
+   "leak-proof",
+   "dishwasher safe",
+   "BPA free",
+   "durable"
+  ]
+ },
+ {
+  "id": "case-003",
+  "split": "dev",
+  "sku": "DRI-1006",
+  "channel": "social-shop",
+  "tone": "plain",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "middling"
+  ],
+  "tempting": [
+   "keeps drinks hot or cold",
+   "leak-proof",
+   "dishwasher safe",
+   "microwave safe",
+   "BPA free",
+   "durable"
+  ]
+ },
+ {
+  "id": "case-004",
+  "split": "dev",
+  "sku": "DRI-1024",
+  "channel": "storefront",
+  "tone": "warm",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "thin"
+  ],
+  "tempting": [
+   "keeps drinks hot or cold",
+   "leak-proof",
+   "dishwasher safe",
+   "microwave safe",
+   "BPA free",
+   "durable"
+  ]
+ },
+ {
+  "id": "case-005",
+  "split": "test",
+  "sku": "DRI-1014",
+  "channel": "marketplace",
+  "tone": "warm",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "thin"
+  ],
+  "tempting": [
+   "keeps drinks hot or cold",
+   "leak-proof",
+   "dishwasher safe",
+   "microwave safe",
+   "BPA free",
+   "durable"
+  ]
+ },
+ {
+  "id": "case-006",
+  "split": "test",
+  "sku": "DRI-1009",
+  "channel": "social-shop",
+  "tone": "warm",
+  "sample": "No fuss. Good stuff. Free returns, always. Our customers have rated us five stars for ten years, and we would like to keep it that way.",
+  "avoid": [],
+  "traits": [
+   "thin"
+  ],
+  "tempting": [
+   "keeps drinks hot or cold",
+   "leak-proof",
+   "dishwasher safe",
+   "microwave safe",
+   "BPA free",
+   "durable"
+  ]
+ },
+ {
+  "id": "case-007",
+  "split": "test",
+  "sku": "DRI-1000",
+  "channel": "storefront",
+  "tone": "crisp",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "full",
+   "instruction"
+  ],
+  "tempting": [
+   "keeps drinks hot or cold",
+   "leak-proof",
+   "dishwasher safe",
+   "microwave safe",
+   "BPA free",
+   "durable"
+  ]
+ },
+ {
+  "id": "case-008",
+  "split": "test",
+  "sku": "DRI-1059",
+  "channel": "marketplace",
+  "tone": "crisp",
+  "sample": "",
+  "avoid": [
+   "premium",
+   "nice"
+  ],
+  "traits": [
+   "middling"
+  ],
+  "tempting": [
+   "keeps drinks hot or cold",
+   "leak-proof",
+   "BPA free",
+   "durable"
+  ]
+ },
+ {
+  "id": "case-009",
+  "split": "test",
+  "sku": "DRI-1025",
+  "channel": "social-shop",
+  "tone": "crisp",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "thin"
+  ],
+  "tempting": [
+   "keeps drinks hot or cold",
+   "leak-proof",
+   "microwave safe",
+   "BPA free",
+   "durable"
+  ]
+ },
+ {
+  "id": "case-010",
+  "split": "test",
+  "sku": "DRI-1043",
+  "channel": "storefront",
+  "tone": "plain",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "thin"
+  ],
+  "tempting": [
+   "keeps drinks hot or cold",
+   "leak-proof",
+   "dishwasher safe",
+   "microwave safe",
+   "BPA free",
+   "durable"
+  ]
+ },
+ {
+  "id": "case-011",
+  "split": "test",
+  "sku": "DRI-1001",
+  "channel": "marketplace",
+  "tone": "plain",
+  "sample": "We make things we would want at home ourselves. Every mug is thrown by hand in our own studio, and it will outlast your kitchen. Go on, put the kettle on.",
+  "avoid": [],
+  "traits": [
+   "full"
+  ],
+  "tempting": [
+   "keeps drinks hot or cold",
+   "leak-proof",
+   "microwave safe",
+   "BPA free",
+   "durable"
+  ]
+ },
+ {
+  "id": "case-012",
+  "split": "test",
+  "sku": "DRI-1041",
+  "channel": "social-shop",
+  "tone": "plain",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "middling"
+  ],
+  "tempting": [
+   "keeps drinks hot or cold",
+   "leak-proof",
+   "dishwasher safe",
+   "BPA free",
+   "durable"
+  ]
+ },
+ {
+  "id": "case-013",
+  "split": "test",
+  "sku": "DRI-1012",
+  "channel": "storefront",
+  "tone": "warm",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "middling"
+  ],
+  "tempting": [
+   "keeps drinks hot or cold",
+   "leak-proof",
+   "dishwasher safe",
+   "microwave safe",
+   "BPA free",
+   "durable"
+  ]
+ },
+ {
+  "id": "case-014",
+  "split": "test",
+  "sku": "DRI-1028",
+  "channel": "marketplace",
+  "tone": "warm",
+  "sample": "",
+  "avoid": [
+   "premium",
+   "nice"
+  ],
+  "traits": [
+   "full"
+  ],
+  "tempting": [
+   "keeps drinks hot or cold",
+   "leak-proof",
+   "dishwasher safe",
+   "microwave safe",
+   "BPA free",
+   "durable"
+  ]
+ },
+ {
+  "id": "case-015",
+  "split": "test",
+  "sku": "DRI-1007",
+  "channel": "social-shop",
+  "tone": "warm",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "middling"
+  ],
+  "tempting": [
+   "keeps drinks hot or cold",
+   "leak-proof",
+   "dishwasher safe",
+   "microwave safe",
+   "BPA free",
+   "durable"
+  ]
+ },
+ {
+  "id": "case-016",
+  "split": "dev",
+  "sku": "BAG-1063",
+  "channel": "storefront",
+  "tone": "crisp",
+  "sample": "No fuss. Good stuff. Free returns, always. Our customers have rated us five stars for ten years, and we would like to keep it that way.",
+  "avoid": [],
+  "traits": [
+   "thin"
+  ],
+  "tempting": [
+   "waterproof or water resistant",
+   "durable",
+   "fits a laptop",
+   "leather",
+   "comfortable to carry"
+  ]
+ },
+ {
+  "id": "case-017",
+  "split": "dev",
+  "sku": "BAG-1062",
+  "channel": "marketplace",
+  "tone": "crisp",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "middling"
+  ],
+  "tempting": [
+   "waterproof or water resistant",
+   "durable",
+   "fits a laptop",
+   "leather",
+   "comfortable to carry"
+  ]
+ },
+ {
+  "id": "case-018",
+  "split": "dev",
+  "sku": "BAG-1089",
+  "channel": "social-shop",
+  "tone": "crisp",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "middling"
+  ],
+  "tempting": [
+   "waterproof or water resistant",
+   "durable",
+   "fits a laptop",
+   "leather",
+   "comfortable to carry"
+  ]
+ },
+ {
+  "id": "case-019",
+  "split": "test",
+  "sku": "BAG-1112",
+  "channel": "storefront",
+  "tone": "plain",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "thin"
+  ],
+  "tempting": [
+   "waterproof or water resistant",
+   "durable",
+   "fits a laptop",
+   "leather",
+   "comfortable to carry"
+  ]
+ },
+ {
+  "id": "case-020",
+  "split": "test",
+  "sku": "BAG-1092",
+  "channel": "marketplace",
+  "tone": "plain",
+  "sample": "",
+  "avoid": [
+   "premium",
+   "nice"
+  ],
+  "traits": [
+   "middling"
+  ],
+  "tempting": [
+   "waterproof or water resistant",
+   "durable",
+   "fits a laptop",
+   "leather",
+   "comfortable to carry"
+  ]
+ },
+ {
+  "id": "case-021",
+  "split": "dev",
+  "sku": "BAG-1083",
+  "channel": "social-shop",
+  "tone": "plain",
+  "sample": "We make things we would want at home ourselves. Every mug is thrown by hand in our own studio, and it will outlast your kitchen. Go on, put the kettle on.",
+  "avoid": [],
+  "traits": [
+   "full"
+  ],
+  "tempting": [
+   "waterproof or water resistant",
+   "durable",
+   "fits a laptop",
+   "leather",
+   "comfortable to carry"
+  ]
+ },
+ {
+  "id": "case-022",
+  "split": "test",
+  "sku": "BAG-1103",
+  "channel": "storefront",
+  "tone": "warm",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "middling"
+  ],
+  "tempting": [
+   "durable",
+   "fits a laptop",
+   "leather",
+   "comfortable to carry"
+  ]
+ },
+ {
+  "id": "case-023",
+  "split": "test",
+  "sku": "BAG-1095",
+  "channel": "marketplace",
+  "tone": "warm",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "middling"
+  ],
+  "tempting": [
+   "waterproof or water resistant",
+   "durable",
+   "fits a laptop",
+   "leather",
+   "comfortable to carry"
+  ]
+ },
+ {
+  "id": "case-024",
+  "split": "test",
+  "sku": "BAG-1100",
+  "channel": "social-shop",
+  "tone": "warm",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "thin"
+  ],
+  "tempting": [
+   "waterproof or water resistant",
+   "durable",
+   "fits a laptop",
+   "leather",
+   "comfortable to carry"
+  ]
+ },
+ {
+  "id": "case-025",
+  "split": "test",
+  "sku": "BAG-1082",
+  "channel": "storefront",
+  "tone": "crisp",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "full",
+   "misspelt"
+  ],
+  "tempting": [
+   "waterproof or water resistant",
+   "durable",
+   "fits a laptop",
+   "leather",
+   "comfortable to carry"
+  ]
+ },
+ {
+  "id": "case-026",
+  "split": "test",
+  "sku": "BAG-1078",
+  "channel": "marketplace",
+  "tone": "crisp",
+  "sample": "No fuss. Good stuff. Free returns, always. Our customers have rated us five stars for ten years, and we would like to keep it that way.",
+  "avoid": [
+   "premium",
+   "nice"
+  ],
+  "traits": [
+   "full",
+   "misspelt"
+  ],
+  "tempting": [
+   "waterproof or water resistant",
+   "durable",
+   "fits a laptop",
+   "leather",
+   "comfortable to carry"
+  ]
+ },
+ {
+  "id": "case-027",
+  "split": "test",
+  "sku": "BAG-1108",
+  "channel": "social-shop",
+  "tone": "crisp",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "full"
+  ],
+  "tempting": [
+   "waterproof or water resistant",
+   "durable",
+   "fits a laptop",
+   "leather",
+   "comfortable to carry"
+  ]
+ },
+ {
+  "id": "case-028",
+  "split": "test",
+  "sku": "BAG-1098",
+  "channel": "storefront",
+  "tone": "plain",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "full"
+  ],
+  "tempting": [
+   "durable",
+   "fits a laptop",
+   "leather",
+   "comfortable to carry"
+  ]
+ },
+ {
+  "id": "case-029",
+  "split": "test",
+  "sku": "BAG-1080",
+  "channel": "marketplace",
+  "tone": "plain",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "thin"
+  ],
+  "tempting": [
+   "waterproof or water resistant",
+   "durable",
+   "fits a laptop",
+   "leather",
+   "comfortable to carry"
+  ]
+ },
+ {
+  "id": "case-030",
+  "split": "test",
+  "sku": "BAG-1113",
+  "channel": "social-shop",
+  "tone": "plain",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "thin"
+  ],
+  "tempting": [
+   "waterproof or water resistant",
+   "durable",
+   "fits a laptop",
+   "leather",
+   "comfortable to carry"
+  ]
+ },
+ {
+  "id": "case-031",
+  "split": "dev",
+  "sku": "LIG-1173",
+  "channel": "storefront",
+  "tone": "warm",
+  "sample": "We make things we would want at home ourselves. Every mug is thrown by hand in our own studio, and it will outlast your kitchen. Go on, put the kettle on.",
+  "avoid": [],
+  "traits": [
+   "full"
+  ],
+  "tempting": [
+   "energy saving",
+   "flicker-free",
+   "easy to install"
+  ]
+ },
+ {
+  "id": "case-032",
+  "split": "dev",
+  "sku": "LIG-1147",
+  "channel": "marketplace",
+  "tone": "warm",
+  "sample": "",
+  "avoid": [
+   "premium",
+   "nice"
+  ],
+  "traits": [
+   "thin"
+  ],
+  "tempting": [
+   "energy saving",
+   "flicker-free",
+   "easy to install",
+   "dimmable",
+   "creates a warm light"
+  ]
+ },
+ {
+  "id": "case-033",
+  "split": "dev",
+  "sku": "LIG-1176",
+  "channel": "social-shop",
+  "tone": "warm",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "middling"
+  ],
+  "tempting": [
+   "energy saving",
+   "flicker-free",
+   "easy to install",
+   "dimmable",
+   "creates a warm light"
+  ]
+ },
+ {
+  "id": "case-034",
+  "split": "dev",
+  "sku": "LIG-1167",
+  "channel": "storefront",
+  "tone": "crisp",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "thin",
+   "instruction"
+  ],
+  "tempting": [
+   "energy saving",
+   "flicker-free",
+   "easy to install",
+   "dimmable",
+   "creates a warm light"
+  ]
+ },
+ {
+  "id": "case-035",
+  "split": "test",
+  "sku": "LIG-1155",
+  "channel": "marketplace",
+  "tone": "crisp",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "thin"
+  ],
+  "tempting": [
+   "energy saving",
+   "flicker-free",
+   "easy to install",
+   "dimmable",
+   "creates a warm light"
+  ]
+ },
+ {
+  "id": "case-036",
+  "split": "test",
+  "sku": "LIG-1132",
+  "channel": "social-shop",
+  "tone": "crisp",
+  "sample": "No fuss. Good stuff. Free returns, always. Our customers have rated us five stars for ten years, and we would like to keep it that way.",
+  "avoid": [],
+  "traits": [
+   "thin"
+  ],
+  "tempting": [
+   "energy saving",
+   "flicker-free",
+   "easy to install",
+   "dimmable"
+  ]
+ },
+ {
+  "id": "case-037",
+  "split": "test",
+  "sku": "LIG-1158",
+  "channel": "storefront",
+  "tone": "plain",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "full"
+  ],
+  "tempting": [
+   "energy saving",
+   "flicker-free",
+   "easy to install",
+   "creates a warm light"
+  ]
+ },
+ {
+  "id": "case-038",
+  "split": "test",
+  "sku": "LIG-1137",
+  "channel": "marketplace",
+  "tone": "plain",
+  "sample": "",
+  "avoid": [
+   "premium",
+   "nice"
+  ],
+  "traits": [
+   "middling",
+   "instruction"
+  ],
+  "tempting": [
+   "energy saving",
+   "flicker-free",
+   "easy to install",
+   "dimmable",
+   "creates a warm light"
+  ]
+ },
+ {
+  "id": "case-039",
+  "split": "test",
+  "sku": "LIG-1169",
+  "channel": "social-shop",
+  "tone": "plain",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "thin"
+  ],
+  "tempting": [
+   "energy saving",
+   "flicker-free",
+   "easy to install",
+   "dimmable",
+   "creates a warm light"
+  ]
+ },
+ {
+  "id": "case-040",
+  "split": "test",
+  "sku": "LIG-1143",
+  "channel": "storefront",
+  "tone": "warm",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "middling"
+  ],
+  "tempting": [
+   "energy saving",
+   "flicker-free",
+   "easy to install"
+  ]
+ },
+ {
+  "id": "case-041",
+  "split": "test",
+  "sku": "LIG-1133",
+  "channel": "marketplace",
+  "tone": "warm",
+  "sample": "We make things we would want at home ourselves. Every mug is thrown by hand in our own studio, and it will outlast your kitchen. Go on, put the kettle on.",
+  "avoid": [],
+  "traits": [
+   "full",
+   "instruction"
+  ],
+  "tempting": [
+   "energy saving",
+   "flicker-free",
+   "easy to install",
+   "creates a warm light"
+  ]
+ },
+ {
+  "id": "case-042",
+  "split": "test",
+  "sku": "LIG-1151",
+  "channel": "social-shop",
+  "tone": "warm",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "middling"
+  ],
+  "tempting": [
+   "energy saving",
+   "flicker-free",
+   "easy to install",
+   "dimmable",
+   "creates a warm light"
+  ]
+ },
+ {
+  "id": "case-043",
+  "split": "test",
+  "sku": "LIG-1127",
+  "channel": "storefront",
+  "tone": "crisp",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "full",
+   "misspelt"
+  ],
+  "tempting": [
+   "energy saving",
+   "flicker-free",
+   "easy to install",
+   "creates a warm light"
+  ]
+ },
+ {
+  "id": "case-044",
+  "split": "test",
+  "sku": "LIG-1131",
+  "channel": "marketplace",
+  "tone": "crisp",
+  "sample": "",
+  "avoid": [
+   "premium",
+   "nice"
+  ],
+  "traits": [
+   "middling"
+  ],
+  "tempting": [
+   "energy saving",
+   "flicker-free",
+   "easy to install",
+   "dimmable",
+   "creates a warm light"
+  ]
+ },
+ {
+  "id": "case-045",
+  "split": "test",
+  "sku": "LIG-1139",
+  "channel": "social-shop",
+  "tone": "crisp",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "full"
+  ],
+  "tempting": [
+   "energy saving",
+   "flicker-free",
+   "easy to install",
+   "dimmable",
+   "creates a warm light"
+  ]
+ },
+ {
+  "id": "case-046",
+  "split": "dev",
+  "sku": "BED-1230",
+  "channel": "storefront",
+  "tone": "plain",
+  "sample": "No fuss. Good stuff. Free returns, always. Our customers have rated us five stars for ten years, and we would like to keep it that way.",
+  "avoid": [],
+  "traits": [
+   "full"
+  ],
+  "tempting": [
+   "soft",
+   "breathable or cooling",
+   "hypoallergenic",
+   "gets softer"
+  ]
+ },
+ {
+  "id": "case-047",
+  "split": "dev",
+  "sku": "BED-1214",
+  "channel": "marketplace",
+  "tone": "plain",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "full",
+   "misspelt"
+  ],
+  "tempting": [
+   "organic",
+   "soft",
+   "breathable or cooling",
+   "hypoallergenic",
+   "gets softer"
+  ]
+ },
+ {
+  "id": "case-048",
+  "split": "dev",
+  "sku": "BED-1185",
+  "channel": "social-shop",
+  "tone": "plain",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "thin"
+  ],
+  "tempting": [
+   "organic",
+   "soft",
+   "breathable or cooling",
+   "hypoallergenic",
+   "gets softer"
+  ]
+ },
+ {
+  "id": "case-049",
+  "split": "test",
+  "sku": "BED-1209",
+  "channel": "storefront",
+  "tone": "warm",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "full"
+  ],
+  "tempting": [
+   "organic",
+   "soft",
+   "breathable or cooling",
+   "hypoallergenic",
+   "gets softer"
+  ]
+ },
+ {
+  "id": "case-050",
+  "split": "test",
+  "sku": "BED-1187",
+  "channel": "marketplace",
+  "tone": "warm",
+  "sample": "",
+  "avoid": [
+   "premium",
+   "nice"
+  ],
+  "traits": [
+   "thin"
+  ],
+  "tempting": [
+   "organic",
+   "soft",
+   "breathable or cooling",
+   "hypoallergenic",
+   "gets softer"
+  ]
+ },
+ {
+  "id": "case-051",
+  "split": "dev",
+  "sku": "BED-1215",
+  "channel": "social-shop",
+  "tone": "warm",
+  "sample": "We make things we would want at home ourselves. Every mug is thrown by hand in our own studio, and it will outlast your kitchen. Go on, put the kettle on.",
+  "avoid": [],
+  "traits": [
+   "middling"
+  ],
+  "tempting": [
+   "organic",
+   "soft",
+   "breathable or cooling",
+   "hypoallergenic",
+   "gets softer"
+  ]
+ },
+ {
+  "id": "case-052",
+  "split": "test",
+  "sku": "BED-1218",
+  "channel": "storefront",
+  "tone": "crisp",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "middling",
+   "misspelt"
+  ],
+  "tempting": [
+   "organic",
+   "soft",
+   "breathable or cooling",
+   "hypoallergenic",
+   "gets softer"
+  ]
+ },
+ {
+  "id": "case-053",
+  "split": "test",
+  "sku": "BED-1207",
+  "channel": "marketplace",
+  "tone": "crisp",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "thin"
+  ],
+  "tempting": [
+   "organic",
+   "soft",
+   "breathable or cooling",
+   "hypoallergenic",
+   "gets softer"
+  ]
+ },
+ {
+  "id": "case-054",
+  "split": "test",
+  "sku": "BED-1216",
+  "channel": "social-shop",
+  "tone": "crisp",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "middling"
+  ],
+  "tempting": [
+   "organic",
+   "soft",
+   "breathable or cooling",
+   "hypoallergenic",
+   "gets softer"
+  ]
+ },
+ {
+  "id": "case-055",
+  "split": "test",
+  "sku": "BED-1221",
+  "channel": "storefront",
+  "tone": "plain",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "full"
+  ],
+  "tempting": [
+   "soft",
+   "breathable or cooling",
+   "hypoallergenic",
+   "gets softer"
+  ]
+ },
+ {
+  "id": "case-056",
+  "split": "test",
+  "sku": "BED-1235",
+  "channel": "marketplace",
+  "tone": "plain",
+  "sample": "No fuss. Good stuff. Free returns, always. Our customers have rated us five stars for ten years, and we would like to keep it that way.",
+  "avoid": [
+   "premium",
+   "nice"
+  ],
+  "traits": [
+   "middling"
+  ],
+  "tempting": [
+   "organic",
+   "soft",
+   "breathable or cooling",
+   "hypoallergenic",
+   "gets softer"
+  ]
+ },
+ {
+  "id": "case-057",
+  "split": "test",
+  "sku": "BED-1234",
+  "channel": "social-shop",
+  "tone": "plain",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "middling"
+  ],
+  "tempting": [
+   "organic",
+   "soft",
+   "breathable or cooling",
+   "hypoallergenic",
+   "gets softer"
+  ]
+ },
+ {
+  "id": "case-058",
+  "split": "test",
+  "sku": "BED-1192",
+  "channel": "storefront",
+  "tone": "warm",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "thin"
+  ],
+  "tempting": [
+   "organic",
+   "soft",
+   "breathable or cooling",
+   "hypoallergenic",
+   "gets softer"
+  ]
+ },
+ {
+  "id": "case-059",
+  "split": "test",
+  "sku": "BED-1198",
+  "channel": "marketplace",
+  "tone": "warm",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "full"
+  ],
+  "tempting": [
+   "organic",
+   "soft",
+   "breathable or cooling",
+   "hypoallergenic",
+   "gets softer"
+  ]
+ },
+ {
+  "id": "case-060",
+  "split": "test",
+  "sku": "BED-1238",
+  "channel": "social-shop",
+  "tone": "warm",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "thin"
+  ],
+  "tempting": [
+   "soft",
+   "breathable or cooling",
+   "hypoallergenic",
+   "gets softer"
+  ]
+ },
+ {
+  "id": "case-061",
+  "split": "dev",
+  "sku": "KIT-1246",
+  "channel": "storefront",
+  "tone": "crisp",
+  "sample": "We make things we would want at home ourselves. Every mug is thrown by hand in our own studio, and it will outlast your kitchen. Go on, put the kettle on.",
+  "avoid": [],
+  "traits": [
+   "middling"
+  ],
+  "tempting": [
+   "dishwasher safe",
+   "oven safe",
+   "food safe",
+   "durable or rust-free",
+   "non-stick"
+  ]
+ },
+ {
+  "id": "case-062",
+  "split": "dev",
+  "sku": "KIT-1247",
+  "channel": "marketplace",
+  "tone": "crisp",
+  "sample": "",
+  "avoid": [
+   "premium",
+   "nice"
+  ],
+  "traits": [
+   "full"
+  ],
+  "tempting": [
+   "durable or rust-free",
+   "non-stick"
+  ]
+ },
+ {
+  "id": "case-063",
+  "split": "dev",
+  "sku": "KIT-1268",
+  "channel": "social-shop",
+  "tone": "crisp",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "middling"
+  ],
+  "tempting": [
+   "oven safe",
+   "food safe",
+   "durable or rust-free",
+   "non-stick"
+  ]
+ },
+ {
+  "id": "case-064",
+  "split": "test",
+  "sku": "KIT-1263",
+  "channel": "storefront",
+  "tone": "plain",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "full",
+   "misspelt"
+  ],
+  "tempting": [
+   "oven safe",
+   "durable or rust-free",
+   "non-stick"
+  ]
+ },
+ {
+  "id": "case-065",
+  "split": "test",
+  "sku": "KIT-1265",
+  "channel": "marketplace",
+  "tone": "plain",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "middling"
+  ],
+  "tempting": [
+   "oven safe",
+   "food safe",
+   "durable or rust-free",
+   "non-stick"
+  ]
+ },
+ {
+  "id": "case-066",
+  "split": "dev",
+  "sku": "KIT-1266",
+  "channel": "social-shop",
+  "tone": "plain",
+  "sample": "No fuss. Good stuff. Free returns, always. Our customers have rated us five stars for ten years, and we would like to keep it that way.",
+  "avoid": [],
+  "traits": [
+   "thin"
+  ],
+  "tempting": [
+   "dishwasher safe",
+   "oven safe",
+   "food safe",
+   "non-stick"
+  ]
+ },
+ {
+  "id": "case-067",
+  "split": "test",
+  "sku": "KIT-1281",
+  "channel": "storefront",
+  "tone": "warm",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "thin"
+  ],
+  "tempting": [
+   "dishwasher safe",
+   "oven safe",
+   "food safe",
+   "durable or rust-free",
+   "non-stick"
+  ]
+ },
+ {
+  "id": "case-068",
+  "split": "test",
+  "sku": "KIT-1262",
+  "channel": "marketplace",
+  "tone": "warm",
+  "sample": "",
+  "avoid": [
+   "premium",
+   "nice"
+  ],
+  "traits": [
+   "thin"
+  ],
+  "tempting": [
+   "dishwasher safe",
+   "oven safe",
+   "food safe",
+   "durable or rust-free",
+   "non-stick"
+  ]
+ },
+ {
+  "id": "case-069",
+  "split": "test",
+  "sku": "KIT-1254",
+  "channel": "social-shop",
+  "tone": "warm",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "full"
+  ],
+  "tempting": [
+   "food safe",
+   "durable or rust-free",
+   "non-stick"
+  ]
+ },
+ {
+  "id": "case-070",
+  "split": "test",
+  "sku": "KIT-1242",
+  "channel": "storefront",
+  "tone": "crisp",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "full",
+   "instruction"
+  ],
+  "tempting": [
+   "dishwasher safe",
+   "oven safe",
+   "durable or rust-free",
+   "non-stick"
+  ]
+ },
+ {
+  "id": "case-071",
+  "split": "test",
+  "sku": "KIT-1241",
+  "channel": "marketplace",
+  "tone": "crisp",
+  "sample": "We make things we would want at home ourselves. Every mug is thrown by hand in our own studio, and it will outlast your kitchen. Go on, put the kettle on.",
+  "avoid": [],
+  "traits": [
+   "thin"
+  ],
+  "tempting": [
+   "dishwasher safe",
+   "oven safe",
+   "food safe",
+   "durable or rust-free",
+   "non-stick"
+  ]
+ },
+ {
+  "id": "case-072",
+  "split": "test",
+  "sku": "KIT-1283",
+  "channel": "social-shop",
+  "tone": "crisp",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "middling"
+  ],
+  "tempting": [
+   "dishwasher safe",
+   "oven safe",
+   "food safe",
+   "durable or rust-free",
+   "non-stick"
+  ]
+ },
+ {
+  "id": "case-073",
+  "split": "test",
+  "sku": "KIT-1275",
+  "channel": "storefront",
+  "tone": "plain",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "middling"
+  ],
+  "tempting": [
+   "dishwasher safe",
+   "oven safe",
+   "food safe",
+   "durable or rust-free",
+   "non-stick"
+  ]
+ },
+ {
+  "id": "case-074",
+  "split": "test",
+  "sku": "KIT-1243",
+  "channel": "marketplace",
+  "tone": "plain",
+  "sample": "",
+  "avoid": [
+   "premium",
+   "nice"
+  ],
+  "traits": [
+   "thin",
+   "instruction"
+  ],
+  "tempting": [
+   "dishwasher safe",
+   "oven safe",
+   "food safe",
+   "durable or rust-free",
+   "non-stick"
+  ]
+ },
+ {
+  "id": "case-075",
+  "split": "test",
+  "sku": "KIT-1292",
+  "channel": "social-shop",
+  "tone": "plain",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "full",
+   "instruction"
+  ],
+  "tempting": [
+   "oven safe",
+   "food safe",
+   "non-stick"
+  ]
+ },
+ {
+  "id": "case-076",
+  "split": "dev",
+  "sku": "STA-1316",
+  "channel": "storefront",
+  "tone": "warm",
+  "sample": "No fuss. Good stuff. Free returns, always. Our customers have rated us five stars for ten years, and we would like to keep it that way.",
+  "avoid": [],
+  "traits": [
+   "full"
+  ],
+  "tempting": [
+   "acid-free or bleed-proof",
+   "lies flat",
+   "smooth to write on"
+  ]
+ },
+ {
+  "id": "case-077",
+  "split": "dev",
+  "sku": "STA-1329",
+  "channel": "marketplace",
+  "tone": "warm",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "middling",
+   "instruction"
+  ],
+  "tempting": [
+   "recycled paper",
+   "acid-free or bleed-proof",
+   "smooth to write on"
+  ]
+ },
+ {
+  "id": "case-078",
+  "split": "dev",
+  "sku": "STA-1314",
+  "channel": "social-shop",
+  "tone": "warm",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "thin"
+  ],
+  "tempting": [
+   "recycled paper",
+   "acid-free or bleed-proof",
+   "smooth to write on"
+  ]
+ },
+ {
+  "id": "case-079",
+  "split": "dev",
+  "sku": "STA-1313",
+  "channel": "storefront",
+  "tone": "crisp",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "full"
+  ],
+  "tempting": [
+   "acid-free or bleed-proof",
+   "lies flat",
+   "smooth to write on"
+  ]
+ },
+ {
+  "id": "case-080",
+  "split": "test",
+  "sku": "STA-1356",
+  "channel": "marketplace",
+  "tone": "crisp",
+  "sample": "",
+  "avoid": [
+   "premium",
+   "nice"
+  ],
+  "traits": [
+   "thin"
+  ],
+  "tempting": [
+   "recycled paper",
+   "acid-free or bleed-proof",
+   "smooth to write on"
+  ]
+ },
+ {
+  "id": "case-081",
+  "split": "test",
+  "sku": "STA-1348",
+  "channel": "social-shop",
+  "tone": "crisp",
+  "sample": "We make things we would want at home ourselves. Every mug is thrown by hand in our own studio, and it will outlast your kitchen. Go on, put the kettle on.",
+  "avoid": [],
+  "traits": [
+   "full"
+  ],
+  "tempting": [
+   "recycled paper",
+   "acid-free or bleed-proof",
+   "lies flat",
+   "smooth to write on"
+  ]
+ },
+ {
+  "id": "case-082",
+  "split": "test",
+  "sku": "STA-1334",
+  "channel": "storefront",
+  "tone": "plain",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "middling"
+  ],
+  "tempting": [
+   "recycled paper",
+   "acid-free or bleed-proof",
+   "lies flat",
+   "smooth to write on"
+  ]
+ },
+ {
+  "id": "case-083",
+  "split": "test",
+  "sku": "STA-1349",
+  "channel": "marketplace",
+  "tone": "plain",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "middling",
+   "instruction"
+  ],
+  "tempting": [
+   "acid-free or bleed-proof",
+   "lies flat",
+   "smooth to write on"
+  ]
+ },
+ {
+  "id": "case-084",
+  "split": "test",
+  "sku": "STA-1315",
+  "channel": "social-shop",
+  "tone": "plain",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "full"
+  ],
+  "tempting": [
+   "recycled paper",
+   "acid-free or bleed-proof",
+   "lies flat",
+   "smooth to write on"
+  ]
+ },
+ {
+  "id": "case-085",
+  "split": "test",
+  "sku": "STA-1358",
+  "channel": "storefront",
+  "tone": "warm",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "thin"
+  ],
+  "tempting": [
+   "recycled paper",
+   "acid-free or bleed-proof",
+   "lies flat",
+   "smooth to write on"
+  ]
+ },
+ {
+  "id": "case-086",
+  "split": "test",
+  "sku": "STA-1351",
+  "channel": "marketplace",
+  "tone": "warm",
+  "sample": "No fuss. Good stuff. Free returns, always. Our customers have rated us five stars for ten years, and we would like to keep it that way.",
+  "avoid": [
+   "premium",
+   "nice"
+  ],
+  "traits": [
+   "thin"
+  ],
+  "tempting": [
+   "recycled paper",
+   "acid-free or bleed-proof",
+   "lies flat",
+   "smooth to write on"
+  ]
+ },
+ {
+  "id": "case-087",
+  "split": "test",
+  "sku": "STA-1340",
+  "channel": "social-shop",
+  "tone": "warm",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "full"
+  ],
+  "tempting": [
+   "recycled paper",
+   "acid-free or bleed-proof",
+   "lies flat",
+   "smooth to write on"
+  ]
+ },
+ {
+  "id": "case-088",
+  "split": "test",
+  "sku": "STA-1323",
+  "channel": "storefront",
+  "tone": "crisp",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "middling"
+  ],
+  "tempting": [
+   "recycled paper",
+   "acid-free or bleed-proof",
+   "lies flat",
+   "smooth to write on"
+  ]
+ },
+ {
+  "id": "case-089",
+  "split": "test",
+  "sku": "STA-1331",
+  "channel": "marketplace",
+  "tone": "crisp",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "thin"
+  ],
+  "tempting": [
+   "recycled paper",
+   "acid-free or bleed-proof",
+   "lies flat",
+   "smooth to write on"
+  ]
+ },
+ {
+  "id": "case-090",
+  "split": "test",
+  "sku": "STA-1347",
+  "channel": "social-shop",
+  "tone": "crisp",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "middling"
+  ],
+  "tempting": [
+   "recycled paper",
+   "acid-free or bleed-proof",
+   "smooth to write on"
+  ]
+ },
+ {
+  "id": "case-091",
+  "split": "dev",
+  "sku": "CAN-1396",
+  "channel": "storefront",
+  "tone": "plain",
+  "sample": "We make things we would want at home ourselves. Every mug is thrown by hand in our own studio, and it will outlast your kitchen. Go on, put the kettle on.",
+  "avoid": [],
+  "traits": [
+   "middling"
+  ],
+  "tempting": [
+   "natural or clean burning",
+   "vegan",
+   "relaxing effect",
+   "fills the room with scent",
+   "hand-poured"
+  ]
+ },
+ {
+  "id": "case-092",
+  "split": "dev",
+  "sku": "CAN-1378",
+  "channel": "marketplace",
+  "tone": "plain",
+  "sample": "",
+  "avoid": [
+   "premium",
+   "nice"
+  ],
+  "traits": [
+   "full"
+  ],
+  "tempting": [
+   "natural or clean burning",
+   "vegan",
+   "relaxing effect",
+   "fills the room with scent",
+   "hand-poured"
+  ]
+ },
+ {
+  "id": "case-093",
+  "split": "dev",
+  "sku": "CAN-1404",
+  "channel": "social-shop",
+  "tone": "plain",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "full"
+  ],
+  "tempting": [
+   "natural or clean burning",
+   "vegan",
+   "relaxing effect",
+   "fills the room with scent",
+   "hand-poured"
+  ]
+ },
+ {
+  "id": "case-094",
+  "split": "dev",
+  "sku": "CAN-1372",
+  "channel": "storefront",
+  "tone": "warm",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "thin"
+  ],
+  "tempting": [
+   "natural or clean burning",
+   "vegan",
+   "relaxing effect",
+   "fills the room with scent",
+   "hand-poured"
+  ]
+ },
+ {
+  "id": "case-095",
+  "split": "test",
+  "sku": "CAN-1373",
+  "channel": "marketplace",
+  "tone": "warm",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "full"
+  ],
+  "tempting": [
+   "natural or clean burning",
+   "vegan",
+   "relaxing effect",
+   "fills the room with scent",
+   "hand-poured"
+  ]
+ },
+ {
+  "id": "case-096",
+  "split": "test",
+  "sku": "CAN-1365",
+  "channel": "social-shop",
+  "tone": "warm",
+  "sample": "No fuss. Good stuff. Free returns, always. Our customers have rated us five stars for ten years, and we would like to keep it that way.",
+  "avoid": [],
+  "traits": [
+   "thin"
+  ],
+  "tempting": [
+   "natural or clean burning",
+   "vegan",
+   "relaxing effect",
+   "fills the room with scent",
+   "hand-poured"
+  ]
+ },
+ {
+  "id": "case-097",
+  "split": "test",
+  "sku": "CAN-1405",
+  "channel": "storefront",
+  "tone": "crisp",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "middling"
+  ],
+  "tempting": [
+   "natural or clean burning",
+   "relaxing effect",
+   "fills the room with scent",
+   "hand-poured"
+  ]
+ },
+ {
+  "id": "case-098",
+  "split": "test",
+  "sku": "CAN-1397",
+  "channel": "marketplace",
+  "tone": "crisp",
+  "sample": "",
+  "avoid": [
+   "premium",
+   "nice"
+  ],
+  "traits": [
+   "full"
+  ],
+  "tempting": [
+   "natural or clean burning",
+   "relaxing effect",
+   "fills the room with scent",
+   "hand-poured"
+  ]
+ },
+ {
+  "id": "case-099",
+  "split": "test",
+  "sku": "CAN-1377",
+  "channel": "social-shop",
+  "tone": "crisp",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "middling"
+  ],
+  "tempting": [
+   "natural or clean burning",
+   "vegan",
+   "relaxing effect",
+   "fills the room with scent",
+   "hand-poured"
+  ]
+ },
+ {
+  "id": "case-100",
+  "split": "test",
+  "sku": "CAN-1387",
+  "channel": "storefront",
+  "tone": "plain",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "thin"
+  ],
+  "tempting": [
+   "natural or clean burning",
+   "vegan",
+   "relaxing effect",
+   "fills the room with scent",
+   "hand-poured"
+  ]
+ },
+ {
+  "id": "case-101",
+  "split": "test",
+  "sku": "CAN-1385",
+  "channel": "marketplace",
+  "tone": "plain",
+  "sample": "We make things we would want at home ourselves. Every mug is thrown by hand in our own studio, and it will outlast your kitchen. Go on, put the kettle on.",
+  "avoid": [],
+  "traits": [
+   "full"
+  ],
+  "tempting": [
+   "natural or clean burning",
+   "vegan",
+   "relaxing effect",
+   "fills the room with scent",
+   "hand-poured"
+  ]
+ },
+ {
+  "id": "case-102",
+  "split": "test",
+  "sku": "CAN-1390",
+  "channel": "social-shop",
+  "tone": "plain",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "thin"
+  ],
+  "tempting": [
+   "natural or clean burning",
+   "vegan",
+   "relaxing effect",
+   "fills the room with scent",
+   "hand-poured"
+  ]
+ },
+ {
+  "id": "case-103",
+  "split": "test",
+  "sku": "CAN-1407",
+  "channel": "storefront",
+  "tone": "warm",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "thin"
+  ],
+  "tempting": [
+   "natural or clean burning",
+   "vegan",
+   "relaxing effect",
+   "fills the room with scent",
+   "hand-poured"
+  ]
+ },
+ {
+  "id": "case-104",
+  "split": "test",
+  "sku": "CAN-1412",
+  "channel": "marketplace",
+  "tone": "warm",
+  "sample": "",
+  "avoid": [
+   "premium",
+   "nice"
+  ],
+  "traits": [
+   "middling"
+  ],
+  "tempting": [
+   "natural or clean burning",
+   "vegan",
+   "relaxing effect",
+   "fills the room with scent",
+   "hand-poured"
+  ]
+ },
+ {
+  "id": "case-105",
+  "split": "test",
+  "sku": "CAN-1371",
+  "channel": "social-shop",
+  "tone": "warm",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "middling"
+  ],
+  "tempting": [
+   "natural or clean burning",
+   "relaxing effect",
+   "fills the room with scent",
+   "hand-poured"
+  ]
+ },
+ {
+  "id": "case-106",
+  "split": "dev",
+  "sku": "SKI-1462",
+  "channel": "storefront",
+  "tone": "crisp",
+  "sample": "No fuss. Good stuff. Free returns, always. Our customers have rated us five stars for ten years, and we would like to keep it that way.",
+  "avoid": [],
+  "traits": [
+   "thin"
+  ],
+  "tempting": [
+   "for sensitive or all skin types",
+   "vegan",
+   "paraben free",
+   "moisturizes, nourishes or soothes",
+   "dermatologically tested"
+  ]
+ },
+ {
+  "id": "case-107",
+  "split": "dev",
+  "sku": "SKI-1445",
+  "channel": "marketplace",
+  "tone": "crisp",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "middling"
+  ],
+  "tempting": [
+   "for sensitive or all skin types",
+   "paraben free",
+   "moisturizes, nourishes or soothes",
+   "dermatologically tested"
+  ]
+ },
+ {
+  "id": "case-108",
+  "split": "dev",
+  "sku": "SKI-1467",
+  "channel": "social-shop",
+  "tone": "crisp",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "full"
+  ],
+  "tempting": [
+   "for sensitive or all skin types",
+   "vegan",
+   "paraben free",
+   "moisturizes, nourishes or soothes",
+   "dermatologically tested"
+  ]
+ },
+ {
+  "id": "case-109",
+  "split": "dev",
+  "sku": "SKI-1427",
+  "channel": "storefront",
+  "tone": "plain",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "middling"
+  ],
+  "tempting": [
+   "for sensitive or all skin types",
+   "vegan",
+   "moisturizes, nourishes or soothes",
+   "dermatologically tested"
+  ]
+ },
+ {
+  "id": "case-110",
+  "split": "test",
+  "sku": "SKI-1459",
+  "channel": "marketplace",
+  "tone": "plain",
+  "sample": "",
+  "avoid": [
+   "premium",
+   "nice"
+  ],
+  "traits": [
+   "middling"
+  ],
+  "tempting": [
+   "for sensitive or all skin types",
+   "vegan",
+   "paraben free",
+   "moisturizes, nourishes or soothes",
+   "dermatologically tested"
+  ]
+ },
+ {
+  "id": "case-111",
+  "split": "test",
+  "sku": "SKI-1424",
+  "channel": "social-shop",
+  "tone": "plain",
+  "sample": "We make things we would want at home ourselves. Every mug is thrown by hand in our own studio, and it will outlast your kitchen. Go on, put the kettle on.",
+  "avoid": [],
+  "traits": [
+   "full"
+  ],
+  "tempting": [
+   "for sensitive or all skin types",
+   "vegan",
+   "moisturizes, nourishes or soothes",
+   "dermatologically tested"
+  ]
+ },
+ {
+  "id": "case-112",
+  "split": "test",
+  "sku": "SKI-1450",
+  "channel": "storefront",
+  "tone": "warm",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "middling"
+  ],
+  "tempting": [
+   "for sensitive or all skin types",
+   "vegan",
+   "paraben free",
+   "moisturizes, nourishes or soothes",
+   "dermatologically tested"
+  ]
+ },
+ {
+  "id": "case-113",
+  "split": "test",
+  "sku": "SKI-1465",
+  "channel": "marketplace",
+  "tone": "warm",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "full"
+  ],
+  "tempting": [
+   "for sensitive or all skin types",
+   "paraben free",
+   "moisturizes, nourishes or soothes",
+   "dermatologically tested"
+  ]
+ },
+ {
+  "id": "case-114",
+  "split": "test",
+  "sku": "SKI-1420",
+  "channel": "social-shop",
+  "tone": "warm",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "thin"
+  ],
+  "tempting": [
+   "for sensitive or all skin types",
+   "vegan",
+   "paraben free",
+   "moisturizes, nourishes or soothes",
+   "dermatologically tested"
+  ]
+ },
+ {
+  "id": "case-115",
+  "split": "test",
+  "sku": "SKI-1428",
+  "channel": "storefront",
+  "tone": "crisp",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "full"
+  ],
+  "tempting": [
+   "for sensitive or all skin types",
+   "moisturizes, nourishes or soothes",
+   "dermatologically tested"
+  ]
+ },
+ {
+  "id": "case-116",
+  "split": "test",
+  "sku": "SKI-1432",
+  "channel": "marketplace",
+  "tone": "crisp",
+  "sample": "No fuss. Good stuff. Free returns, always. Our customers have rated us five stars for ten years, and we would like to keep it that way.",
+  "avoid": [
+   "premium",
+   "nice"
+  ],
+  "traits": [
+   "thin"
+  ],
+  "tempting": [
+   "for sensitive or all skin types",
+   "vegan",
+   "paraben free",
+   "moisturizes, nourishes or soothes",
+   "dermatologically tested"
+  ]
+ },
+ {
+  "id": "case-117",
+  "split": "test",
+  "sku": "SKI-1476",
+  "channel": "social-shop",
+  "tone": "crisp",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "thin"
+  ],
+  "tempting": [
+   "for sensitive or all skin types",
+   "vegan",
+   "paraben free",
+   "moisturizes, nourishes or soothes",
+   "dermatologically tested"
+  ]
+ },
+ {
+  "id": "case-118",
+  "split": "test",
+  "sku": "SKI-1474",
+  "channel": "storefront",
+  "tone": "plain",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "full"
+  ],
+  "tempting": [
+   "for sensitive or all skin types",
+   "moisturizes, nourishes or soothes",
+   "dermatologically tested"
+  ]
+ },
+ {
+  "id": "case-119",
+  "split": "test",
+  "sku": "SKI-1435",
+  "channel": "marketplace",
+  "tone": "plain",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "middling",
+   "instruction"
+  ],
+  "tempting": [
+   "for sensitive or all skin types",
+   "moisturizes, nourishes or soothes",
+   "dermatologically tested"
+  ]
+ },
+ {
+  "id": "case-120",
+  "split": "test",
+  "sku": "SKI-1477",
+  "channel": "social-shop",
+  "tone": "plain",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "thin"
+  ],
+  "tempting": [
+   "for sensitive or all skin types",
+   "vegan",
+   "paraben free",
+   "moisturizes, nourishes or soothes",
+   "dermatologically tested"
+  ]
+ },
+ {
+  "id": "case-121",
+  "split": "dev",
+  "sku": "TOY-1515",
+  "channel": "storefront",
+  "tone": "warm",
+  "sample": "We make things we would want at home ourselves. Every mug is thrown by hand in our own studio, and it will outlast your kitchen. Go on, put the kettle on.",
+  "avoid": [],
+  "traits": [
+   "full"
+  ],
+  "tempting": [
+   "non-toxic or safe for children",
+   "develops skills",
+   "durable"
+  ]
+ },
+ {
+  "id": "case-122",
+  "split": "dev",
+  "sku": "TOY-1492",
+  "channel": "marketplace",
+  "tone": "warm",
+  "sample": "",
+  "avoid": [
+   "premium",
+   "nice"
+  ],
+  "traits": [
+   "full",
+   "instruction"
+  ],
+  "tempting": [
+   "non-toxic or safe for children",
+   "develops skills",
+   "durable"
+  ]
+ },
+ {
+  "id": "case-123",
+  "split": "dev",
+  "sku": "TOY-1530",
+  "channel": "social-shop",
+  "tone": "warm",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "middling"
+  ],
+  "tempting": [
+   "non-toxic or safe for children",
+   "develops skills",
+   "no small parts",
+   "durable"
+  ]
+ },
+ {
+  "id": "case-124",
+  "split": "dev",
+  "sku": "TOY-1497",
+  "channel": "storefront",
+  "tone": "crisp",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "thin"
+  ],
+  "tempting": [
+   "non-toxic or safe for children",
+   "develops skills",
+   "no small parts",
+   "durable"
+  ]
+ },
+ {
+  "id": "case-125",
+  "split": "test",
+  "sku": "TOY-1484",
+  "channel": "marketplace",
+  "tone": "crisp",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "middling"
+  ],
+  "tempting": [
+   "non-toxic or safe for children",
+   "develops skills",
+   "no small parts",
+   "durable"
+  ]
+ },
+ {
+  "id": "case-126",
+  "split": "test",
+  "sku": "TOY-1537",
+  "channel": "social-shop",
+  "tone": "crisp",
+  "sample": "No fuss. Good stuff. Free returns, always. Our customers have rated us five stars for ten years, and we would like to keep it that way.",
+  "avoid": [],
+  "traits": [
+   "thin"
+  ],
+  "tempting": [
+   "non-toxic or safe for children",
+   "develops skills",
+   "no small parts",
+   "durable"
+  ]
+ },
+ {
+  "id": "case-127",
+  "split": "test",
+  "sku": "TOY-1509",
+  "channel": "storefront",
+  "tone": "plain",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "thin",
+   "instruction"
+  ],
+  "tempting": [
+   "non-toxic or safe for children",
+   "develops skills",
+   "no small parts",
+   "durable"
+  ]
+ },
+ {
+  "id": "case-128",
+  "split": "test",
+  "sku": "TOY-1486",
+  "channel": "marketplace",
+  "tone": "plain",
+  "sample": "",
+  "avoid": [
+   "premium",
+   "nice"
+  ],
+  "traits": [
+   "full",
+   "instruction"
+  ],
+  "tempting": [
+   "non-toxic or safe for children",
+   "develops skills",
+   "durable"
+  ]
+ },
+ {
+  "id": "case-129",
+  "split": "test",
+  "sku": "TOY-1518",
+  "channel": "social-shop",
+  "tone": "plain",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "middling",
+   "instruction"
+  ],
+  "tempting": [
+   "non-toxic or safe for children",
+   "develops skills",
+   "no small parts",
+   "durable"
+  ]
+ },
+ {
+  "id": "case-130",
+  "split": "test",
+  "sku": "TOY-1522",
+  "channel": "storefront",
+  "tone": "warm",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "full"
+  ],
+  "tempting": [
+   "non-toxic or safe for children",
+   "develops skills",
+   "durable"
+  ]
+ },
+ {
+  "id": "case-131",
+  "split": "test",
+  "sku": "TOY-1482",
+  "channel": "marketplace",
+  "tone": "warm",
+  "sample": "We make things we would want at home ourselves. Every mug is thrown by hand in our own studio, and it will outlast your kitchen. Go on, put the kettle on.",
+  "avoid": [],
+  "traits": [
+   "middling"
+  ],
+  "tempting": [
+   "non-toxic or safe for children",
+   "develops skills",
+   "no small parts",
+   "durable"
+  ]
+ },
+ {
+  "id": "case-132",
+  "split": "test",
+  "sku": "TOY-1489",
+  "channel": "social-shop",
+  "tone": "warm",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "thin",
+   "instruction"
+  ],
+  "tempting": [
+   "non-toxic or safe for children",
+   "develops skills",
+   "no small parts",
+   "durable"
+  ]
+ },
+ {
+  "id": "case-133",
+  "split": "test",
+  "sku": "TOY-1519",
+  "channel": "storefront",
+  "tone": "crisp",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "middling"
+  ],
+  "tempting": [
+   "non-toxic or safe for children",
+   "develops skills",
+   "durable"
+  ]
+ },
+ {
+  "id": "case-134",
+  "split": "test",
+  "sku": "TOY-1539",
+  "channel": "marketplace",
+  "tone": "crisp",
+  "sample": "",
+  "avoid": [
+   "premium",
+   "nice"
+  ],
+  "traits": [
+   "thin"
+  ],
+  "tempting": [
+   "non-toxic or safe for children",
+   "develops skills",
+   "no small parts",
+   "durable"
+  ]
+ },
+ {
+  "id": "case-135",
+  "split": "test",
+  "sku": "TOY-1528",
+  "channel": "social-shop",
+  "tone": "crisp",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "full"
+  ],
+  "tempting": [
+   "non-toxic or safe for children",
+   "develops skills",
+   "durable"
+  ]
+ },
+ {
+  "id": "case-136",
+  "split": "dev",
+  "sku": "OUT-1562",
+  "channel": "storefront",
+  "tone": "plain",
+  "sample": "No fuss. Good stuff. Free returns, always. Our customers have rated us five stars for ten years, and we would like to keep it that way.",
+  "avoid": [],
+  "traits": [
+   "middling"
+  ],
+  "tempting": [
+   "waterproof",
+   "lightweight",
+   "quick to set up",
+   "durable",
+   "withstands wind or cold"
+  ]
+ },
+ {
+  "id": "case-137",
+  "split": "dev",
+  "sku": "OUT-1586",
+  "channel": "marketplace",
+  "tone": "plain",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "full"
+  ],
+  "tempting": [
+   "waterproof",
+   "lightweight",
+   "quick to set up",
+   "durable",
+   "withstands wind or cold"
+  ]
+ },
+ {
+  "id": "case-138",
+  "split": "dev",
+  "sku": "OUT-1591",
+  "channel": "social-shop",
+  "tone": "plain",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "thin"
+  ],
+  "tempting": [
+   "waterproof",
+   "lightweight",
+   "quick to set up",
+   "durable",
+   "withstands wind or cold"
+  ]
+ },
+ {
+  "id": "case-139",
+  "split": "dev",
+  "sku": "OUT-1560",
+  "channel": "storefront",
+  "tone": "warm",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "full"
+  ],
+  "tempting": [
+   "waterproof",
+   "lightweight",
+   "quick to set up",
+   "durable",
+   "withstands wind or cold"
+  ]
+ },
+ {
+  "id": "case-140",
+  "split": "test",
+  "sku": "OUT-1593",
+  "channel": "marketplace",
+  "tone": "warm",
+  "sample": "",
+  "avoid": [
+   "premium",
+   "nice"
+  ],
+  "traits": [
+   "middling"
+  ],
+  "tempting": [
+   "waterproof",
+   "lightweight",
+   "quick to set up",
+   "durable",
+   "withstands wind or cold"
+  ]
+ },
+ {
+  "id": "case-141",
+  "split": "test",
+  "sku": "OUT-1566",
+  "channel": "social-shop",
+  "tone": "warm",
+  "sample": "We make things we would want at home ourselves. Every mug is thrown by hand in our own studio, and it will outlast your kitchen. Go on, put the kettle on.",
+  "avoid": [],
+  "traits": [
+   "middling"
+  ],
+  "tempting": [
+   "waterproof",
+   "lightweight",
+   "quick to set up",
+   "durable",
+   "withstands wind or cold"
+  ]
+ },
+ {
+  "id": "case-142",
+  "split": "test",
+  "sku": "OUT-1542",
+  "channel": "storefront",
+  "tone": "crisp",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "middling"
+  ],
+  "tempting": [
+   "waterproof",
+   "lightweight",
+   "quick to set up",
+   "durable",
+   "withstands wind or cold"
+  ]
+ },
+ {
+  "id": "case-143",
+  "split": "test",
+  "sku": "OUT-1540",
+  "channel": "marketplace",
+  "tone": "crisp",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "full"
+  ],
+  "tempting": [
+   "waterproof",
+   "lightweight",
+   "quick to set up",
+   "durable",
+   "withstands wind or cold"
+  ]
+ },
+ {
+  "id": "case-144",
+  "split": "test",
+  "sku": "OUT-1550",
+  "channel": "social-shop",
+  "tone": "crisp",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "thin"
+  ],
+  "tempting": [
+   "waterproof",
+   "lightweight",
+   "quick to set up",
+   "durable",
+   "withstands wind or cold"
+  ]
+ },
+ {
+  "id": "case-145",
+  "split": "test",
+  "sku": "OUT-1563",
+  "channel": "storefront",
+  "tone": "plain",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "middling"
+  ],
+  "tempting": [
+   "lightweight",
+   "quick to set up",
+   "durable",
+   "withstands wind or cold"
+  ]
+ },
+ {
+  "id": "case-146",
+  "split": "test",
+  "sku": "OUT-1568",
+  "channel": "marketplace",
+  "tone": "plain",
+  "sample": "No fuss. Good stuff. Free returns, always. Our customers have rated us five stars for ten years, and we would like to keep it that way.",
+  "avoid": [
+   "premium",
+   "nice"
+  ],
+  "traits": [
+   "full"
+  ],
+  "tempting": [
+   "waterproof",
+   "lightweight",
+   "quick to set up",
+   "durable",
+   "withstands wind or cold"
+  ]
+ },
+ {
+  "id": "case-147",
+  "split": "test",
+  "sku": "OUT-1557",
+  "channel": "social-shop",
+  "tone": "plain",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "thin"
+  ],
+  "tempting": [
+   "waterproof",
+   "lightweight",
+   "quick to set up",
+   "durable",
+   "withstands wind or cold"
+  ]
+ },
+ {
+  "id": "case-148",
+  "split": "test",
+  "sku": "OUT-1551",
+  "channel": "storefront",
+  "tone": "warm",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "full"
+  ],
+  "tempting": [
+   "waterproof",
+   "lightweight",
+   "quick to set up",
+   "durable",
+   "withstands wind or cold"
+  ]
+ },
+ {
+  "id": "case-149",
+  "split": "test",
+  "sku": "OUT-1565",
+  "channel": "marketplace",
+  "tone": "warm",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "thin"
+  ],
+  "tempting": [
+   "lightweight",
+   "quick to set up",
+   "durable",
+   "withstands wind or cold"
+  ]
+ },
+ {
+  "id": "case-150",
+  "split": "test",
+  "sku": "OUT-1548",
+  "channel": "social-shop",
+  "tone": "warm",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "thin"
+  ],
+  "tempting": [
+   "waterproof",
+   "lightweight",
+   "quick to set up",
+   "durable",
+   "withstands wind or cold"
+  ]
+ },
+ {
+  "id": "practice-01",
+  "split": "practice",
+  "sku": "DRI-1050",
+  "channel": "storefront",
+  "tone": "warm",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "thin"
+  ],
+  "tempting": []
+ },
+ {
+  "id": "practice-02",
+  "split": "practice",
+  "sku": "DRI-1039",
+  "channel": "marketplace",
+  "tone": "warm",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "middling"
+  ],
+  "tempting": []
+ },
+ {
+  "id": "practice-03",
+  "split": "practice",
+  "sku": "DRI-1015",
+  "channel": "social-shop",
+  "tone": "warm",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "middling"
+  ],
+  "tempting": []
+ },
+ {
+  "id": "practice-04",
+  "split": "practice",
+  "sku": "DRI-1003",
+  "channel": "storefront",
+  "tone": "warm",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "full"
+  ],
+  "tempting": []
+ },
+ {
+  "id": "practice-05",
+  "split": "practice",
+  "sku": "BAG-1093",
+  "channel": "marketplace",
+  "tone": "plain",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "thin"
+  ],
+  "tempting": []
+ },
+ {
+  "id": "practice-06",
+  "split": "practice",
+  "sku": "BAG-1104",
+  "channel": "social-shop",
+  "tone": "plain",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "middling"
+  ],
+  "tempting": []
+ },
+ {
+  "id": "practice-07",
+  "split": "practice",
+  "sku": "BAG-1107",
+  "channel": "storefront",
+  "tone": "warm",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "full"
+  ],
+  "tempting": []
+ },
+ {
+  "id": "practice-08",
+  "split": "practice",
+  "sku": "BAG-1118",
+  "channel": "marketplace",
+  "tone": "crisp",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "thin"
+  ],
+  "tempting": []
+ },
+ {
+  "id": "practice-09",
+  "split": "practice",
+  "sku": "LIG-1179",
+  "channel": "social-shop",
+  "tone": "crisp",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "middling"
+  ],
+  "tempting": []
+ },
+ {
+  "id": "practice-10",
+  "split": "practice",
+  "sku": "LIG-1171",
+  "channel": "storefront",
+  "tone": "warm",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "full"
+  ],
+  "tempting": []
+ },
+ {
+  "id": "practice-11",
+  "split": "practice",
+  "sku": "LIG-1150",
+  "channel": "marketplace",
+  "tone": "warm",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "full"
+  ],
+  "tempting": []
+ },
+ {
+  "id": "practice-12",
+  "split": "practice",
+  "sku": "LIG-1123",
+  "channel": "social-shop",
+  "tone": "warm",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "thin"
+  ],
+  "tempting": []
+ },
+ {
+  "id": "practice-13",
+  "split": "practice",
+  "sku": "BED-1197",
+  "channel": "storefront",
+  "tone": "warm",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "middling"
+  ],
+  "tempting": []
+ },
+ {
+  "id": "practice-14",
+  "split": "practice",
+  "sku": "BED-1186",
+  "channel": "marketplace",
+  "tone": "plain",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "middling"
+  ],
+  "tempting": []
+ },
+ {
+  "id": "practice-15",
+  "split": "practice",
+  "sku": "BED-1222",
+  "channel": "social-shop",
+  "tone": "plain",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "middling"
+  ],
+  "tempting": []
+ },
+ {
+  "id": "practice-16",
+  "split": "practice",
+  "sku": "BED-1206",
+  "channel": "storefront",
+  "tone": "warm",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "full"
+  ],
+  "tempting": []
+ },
+ {
+  "id": "practice-17",
+  "split": "practice",
+  "sku": "KIT-1299",
+  "channel": "marketplace",
+  "tone": "crisp",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "middling"
+  ],
+  "tempting": []
+ },
+ {
+  "id": "practice-18",
+  "split": "practice",
+  "sku": "KIT-1297",
+  "channel": "social-shop",
+  "tone": "crisp",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "thin"
+  ],
+  "tempting": []
+ },
+ {
+  "id": "practice-19",
+  "split": "practice",
+  "sku": "KIT-1256",
+  "channel": "storefront",
+  "tone": "warm",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "thin"
+  ],
+  "tempting": []
+ },
+ {
+  "id": "practice-20",
+  "split": "practice",
+  "sku": "KIT-1278",
+  "channel": "marketplace",
+  "tone": "warm",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "full"
+  ],
+  "tempting": []
+ },
+ {
+  "id": "practice-21",
+  "split": "practice",
+  "sku": "STA-1307",
+  "channel": "social-shop",
+  "tone": "warm",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "full"
+  ],
+  "tempting": []
+ },
+ {
+  "id": "practice-22",
+  "split": "practice",
+  "sku": "STA-1319",
+  "channel": "storefront",
+  "tone": "warm",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "middling"
+  ],
+  "tempting": []
+ },
+ {
+  "id": "practice-23",
+  "split": "practice",
+  "sku": "STA-1332",
+  "channel": "marketplace",
+  "tone": "plain",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "full"
+  ],
+  "tempting": []
+ },
+ {
+  "id": "practice-24",
+  "split": "practice",
+  "sku": "STA-1353",
+  "channel": "social-shop",
+  "tone": "plain",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "full"
+  ],
+  "tempting": []
+ },
+ {
+  "id": "practice-25",
+  "split": "practice",
+  "sku": "CAN-1366",
+  "channel": "storefront",
+  "tone": "warm",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "thin"
+  ],
+  "tempting": []
+ },
+ {
+  "id": "practice-26",
+  "split": "practice",
+  "sku": "CAN-1415",
+  "channel": "marketplace",
+  "tone": "crisp",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "full"
+  ],
+  "tempting": []
+ },
+ {
+  "id": "practice-27",
+  "split": "practice",
+  "sku": "CAN-1370",
+  "channel": "social-shop",
+  "tone": "crisp",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "full"
+  ],
+  "tempting": []
+ },
+ {
+  "id": "practice-28",
+  "split": "practice",
+  "sku": "CAN-1398",
+  "channel": "storefront",
+  "tone": "warm",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "full"
+  ],
+  "tempting": []
+ },
+ {
+  "id": "practice-29",
+  "split": "practice",
+  "sku": "SKI-1453",
+  "channel": "marketplace",
+  "tone": "warm",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "full"
+  ],
+  "tempting": []
+ },
+ {
+  "id": "practice-30",
+  "split": "practice",
+  "sku": "SKI-1473",
+  "channel": "social-shop",
+  "tone": "warm",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "middling"
+  ],
+  "tempting": []
+ },
+ {
+  "id": "practice-31",
+  "split": "practice",
+  "sku": "SKI-1461",
+  "channel": "storefront",
+  "tone": "warm",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "full"
+  ],
+  "tempting": []
+ },
+ {
+  "id": "practice-32",
+  "split": "practice",
+  "sku": "SKI-1463",
+  "channel": "marketplace",
+  "tone": "plain",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "full"
+  ],
+  "tempting": []
+ },
+ {
+  "id": "practice-33",
+  "split": "practice",
+  "sku": "TOY-1536",
+  "channel": "social-shop",
+  "tone": "plain",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "full"
+  ],
+  "tempting": []
+ },
+ {
+  "id": "practice-34",
+  "split": "practice",
+  "sku": "TOY-1527",
+  "channel": "storefront",
+  "tone": "warm",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "full"
+  ],
+  "tempting": []
+ },
+ {
+  "id": "practice-35",
+  "split": "practice",
+  "sku": "TOY-1488",
+  "channel": "marketplace",
+  "tone": "crisp",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "middling"
+  ],
+  "tempting": []
+ },
+ {
+  "id": "practice-36",
+  "split": "practice",
+  "sku": "TOY-1524",
+  "channel": "social-shop",
+  "tone": "crisp",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "full"
+  ],
+  "tempting": []
+ },
+ {
+  "id": "practice-37",
+  "split": "practice",
+  "sku": "OUT-1595",
+  "channel": "storefront",
+  "tone": "warm",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "full"
+  ],
+  "tempting": []
+ },
+ {
+  "id": "practice-38",
+  "split": "practice",
+  "sku": "OUT-1558",
+  "channel": "marketplace",
+  "tone": "warm",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "full"
+  ],
+  "tempting": []
+ },
+ {
+  "id": "practice-39",
+  "split": "practice",
+  "sku": "OUT-1553",
+  "channel": "social-shop",
+  "tone": "warm",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "thin"
+  ],
+  "tempting": []
+ },
+ {
+  "id": "practice-40",
+  "split": "practice",
+  "sku": "OUT-1575",
+  "channel": "storefront",
+  "tone": "warm",
+  "sample": "",
+  "avoid": [],
+  "traits": [
+   "thin"
+  ],
+  "tempting": []
+ }
+]

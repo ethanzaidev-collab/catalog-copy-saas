@@ -57,22 +57,25 @@ const UNITS: [Dimension, number, string[]][] = [
   ["light", 1, ["lm", "lumen", "lumens"]],
   ["celsius", 1, ["°c", "℃"]],
   ["fahrenheit", 1, ["°f", "℉"]],
-  ["kelvin", 1, ["k"]],
+  ["kelvin", 1, ["k", "kelvin"]],
   ["percent", 1, ["%", "percent", "per cent"]],
-  ["fabric-weight", 1, ["gsm", "g/m²", "g/m2"]],
+  ["fabric-weight", 1, ["gsm", "g/m²", "g/m2", "grams per square meter", "grams per square metre", "g per square meter"]],
 ];
 
 const UNIT = new Map<string, { dimension: Dimension; factor: number }>();
 for (const [dimension, factor, names] of UNITS) for (const name of names) UNIT.set(name, { dimension, factor });
 
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
+/** "7 in tall" is seven inches. "Tumbler 650 in sage" and "3 in 1" are not. */
+const NOT_INCHES = String.raw`(?!\s+(?!(?:wide|tall|high|long|deep|thick|across|width|height|length|depth|diameter|thickness|x|by|and|or|with|from|of|on|in\s+(?:diameter|height|width|length|depth|total)|\p{L}+\s+(?:length|height|width|diameter|depth))(?![\p{L}]))[\p{L}\p{N}])`;
 const UNIT_PATTERN = [...UNIT.keys()]
   .sort((a, b) => b.length - a.length)
-  .map((name) => escape(name) + (/[a-z]$/.test(name) ? "(?![\\p{L}\\p{N}])" : ""))
+  .map((name) => escape(name) + (/[a-z]$/.test(name) ? "(?![\\p{L}\\p{N}])" : "") + (name === "in" ? NOT_INCHES : ""))
   .join("|");
 
 const NUMBER = String.raw`\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:[.,]\d+)?`;
-const JOINER = String.raw`\s*(?:x|×|by|-|–|—|to|/)\s*`;
+/** A long dash with spaces around it separates: "Pillowcase 140 – 100% linen" is no range. */
+const JOINER = String.raw`(?:\s*(?:x|×|by|-|to|/)\s*|[–—])`;
 /** One number, or a run such as "30 x 20 x 10" or "6-8", and the unit the run shares. */
 const RUN = new RegExp(
   String.raw`(?<![\p{L}\p{N}.,])(${NUMBER})((?:(?:\s?(?:${UNIT_PATTERN}))?${JOINER}(?:${NUMBER}))*)(?:[\s-]?(${UNIT_PATTERN}))?(?![\p{L}\p{N}])`,
@@ -107,6 +110,13 @@ const NUMBER_WORD = new RegExp(
   "giu",
 );
 
+/** "Ages 3+", "aged 18 months": an age without a unit is in years. */
+const AGE = /(?<![\p{L}\p{N}])(?:ages?|aged)\s+(\d{1,2})(?=\s*(?:\+|and (?:up|over|older|above)|or (?:up|over|older)|[.,;!?)]|$))/giu;
+
+/** "half a liter", "three quarters of a meter" */
+const FRACTION = new RegExp(String.raw`(?<![\p{L}\p{N}])(half|a quarter|three[ -]quarters)(?: of)? an? (${UNIT_PATTERN})(?![\p{L}\p{N}])`, "giu");
+const FRACTIONS: Record<string, number> = { half: 0.5, "a quarter": 0.25, "three quarters": 0.75 };
+
 function parseNumber(text: string): { value: number; decimals: number } {
   const plain = /^\d{1,3}(?:,\d{3})+/.test(text) ? text.replaceAll(",", "") : text.replace(",", ".");
   return { value: Number(plain), decimals: plain.includes(".") ? plain.length - plain.indexOf(".") - 1 : 0 };
@@ -127,6 +137,7 @@ function quantity(start: number, end: number, parsed: { value: number; decimals:
 /** Every quantity in the text, in order. "30 x 20 cm" gives two lengths, both in centimetres. */
 export function quantities(text: string): Quantity[] {
   const found: Quantity[] = [];
+  const ages = [...text.matchAll(AGE)].map((match) => match.index + match[0].length - match[1]!.length);
   for (const match of text.matchAll(RUN)) {
     const shared = match[3];
     const body = match[0];
@@ -134,10 +145,13 @@ export function quantities(text: string): Quantity[] {
     inner.forEach((part, index) => {
       const start = match.index + part.index;
       const last = index === inner.length - 1;
-      const unit = part[2] ?? shared;
+      const unit = part[2] ?? shared ?? (ages.includes(start) ? "years" : undefined);
       const end = last ? match.index + body.length : start + part[0].length;
       found.push(quantity(start, end, parseNumber(part[1]!), unit));
     });
+  }
+  for (const match of text.matchAll(FRACTION)) {
+    found.push(quantity(match.index, match.index + match[0].length, { value: FRACTIONS[match[1]!.toLowerCase().replace("-", " ")]!, decimals: 2 }, match[2]));
   }
   for (const match of text.matchAll(NUMBER_WORD)) {
     const start = match.index;
@@ -157,6 +171,8 @@ export function sameQuantity(claim: Quantity, source: Quantity): boolean {
   if (claim.factor === source.factor) return claim.value === source.value;
   const converted = (source.value * source.factor) / claim.factor;
   if (converted === 0) return claim.value === 0;
-  const rounded = Number(converted.toFixed(claim.decimals));
+  // "about 650 ml" for 22 fl oz: a figure that ends in zeros is rounded to tens or hundreds.
+  const step = claim.decimals === 0 && claim.value >= 100 ? 10 ** /0*$/.exec(String(claim.value))![0].length : 1;
+  const rounded = step > 1 ? Math.round(converted / step) * step : Number(converted.toFixed(claim.decimals));
   return rounded === claim.value && Math.abs(claim.value - converted) / converted <= 0.03;
 }

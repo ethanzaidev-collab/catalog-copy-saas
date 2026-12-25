@@ -1,7 +1,7 @@
 /** Loads the rule files in /config once and turns them into something the check can use. */
 import claimsFile from "../../../config/claims.json";
 import vocabularyFile from "../../../config/vocabulary.json";
-import { normalizeWord } from "./text";
+import { normalizeWord, slipped, stems } from "./text";
 
 interface ClaimEntry {
   id: string;
@@ -49,7 +49,9 @@ const NEUTRAL = new Set([
 const NEUTRAL_BY_CATEGORY = new Map(
   Object.entries(vocabularyFile.byCategory).map(([key, text]) => [key, new Set([...NEUTRAL, ...set(text)])]),
 );
-export const MATERIALS = set(vocabularyFile.materials);
+const MATERIALS = set(vocabularyFile.materials);
+/** Also with one slip of the keyboard, so that "Lining: Polyster" still says what the lining is made of. */
+export const isMaterial = (word: string): boolean => MATERIALS.has(word) || stems(word).some((stem) => MATERIALS.has(stem)) || (word.length >= 5 && [...MATERIALS].some((own) => slipped(own, word)));
 export const COUNT_NOUNS = set(vocabularyFile.countNouns);
 export const GENERIC_PARTS = set(vocabularyFile.parts.generic);
 
@@ -70,6 +72,9 @@ export function claimRules(category: string): ClaimRule[] {
   const key = categoryKey(category);
   return key ? [...GLOBAL, ...BY_CATEGORY.get(key)!] : [...GLOBAL, ...[...BY_CATEGORY.values()].flat()];
 }
+
+/** A plural is as harmless as its singular, and the other way round. Nothing else is guessed. */
+export const isNeutral = (neutral: Set<string>, word: string): boolean => neutral.has(word) || (word.endsWith("s") && word.length > 4 && neutral.has(word.slice(0, -1)) && !FUNCTION_WORDS.has(word.slice(0, -1)));
 
 export function neutralWords(category: string): Set<string> {
   const key = categoryKey(category);

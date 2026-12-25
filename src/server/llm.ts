@@ -10,16 +10,14 @@ import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import OpenAI from "openai";
 import { zodTextFormat } from "openai/helpers/zod";
 import type { z } from "zod";
+import { modelsFromAsk, type Ask, type Models } from "@/core/writer/ask";
 import { offlineWriter } from "@/core/writer/offline";
-import { COPY_SHAPE, PART_SHAPE, readerPrompt, rewritePrompt, writePrompt, WRONG_SHAPE, type Prompt } from "@/core/writer/prompt";
-import { WriterStopped, type SecondReader, type Tokens, type Writer } from "@/core/writer/types";
+import { WriterStopped } from "@/core/writer/types";
 import type { LlmSetting } from "./env";
 
 /** Room for the copy and for what a model thinks before it writes. */
 const MAX_TOKENS = 8_000;
 const TIMEOUT = 90_000;
-
-type Ask = <Shape extends z.ZodType>(prompt: Prompt, shape: Shape, model: string) => Promise<{ value: z.output<Shape>; tokens: Tokens }>;
 
 function parse<Shape extends z.ZodType>(text: string, shape: Shape): z.output<Shape> {
   let json: unknown;
@@ -75,36 +73,8 @@ function askOpenAi(apiKey: string, baseURL?: string): Ask {
   };
 }
 
-export interface Models {
-  writer: Writer;
-  reader: SecondReader | undefined;
-}
-
 export function modelsFor(setting: LlmSetting, baseURL?: string): Models {
   if (setting.provider === "offline") return { writer: offlineWriter, reader: undefined };
-  const { provider, apiKey, model, readerModel } = setting;
-  const ask = provider === "anthropic" ? askAnthropic(apiKey, baseURL) : askOpenAi(apiKey, baseURL);
-  return {
-    writer: {
-      provider,
-      model,
-      write: async (request) => {
-        const { value, tokens } = await ask(writePrompt(request), COPY_SHAPE, model);
-        return { copy: value, tokens };
-      },
-      rewrite: async (request) => {
-        const { value, tokens } = await ask(rewritePrompt(request), PART_SHAPE, model);
-        return { segment: value, tokens };
-      },
-    },
-    reader: readerModel
-      ? {
-          model: readerModel,
-          read: async (request) => {
-            const { value, tokens } = await ask(readerPrompt(request), WRONG_SHAPE, readerModel);
-            return { wrong: value.wrong, tokens };
-          },
-        }
-      : undefined,
-  };
+  const { provider, apiKey } = setting;
+  return modelsFromAsk(provider === "anthropic" ? askAnthropic(apiKey, baseURL) : askOpenAi(apiKey, baseURL), setting);
 }

@@ -1,0 +1,11 @@
+[
+{"key":"f92ba8c7e291e7ac","sentence":5,"wrong":true,"kind":"promise","why":"\"suits relaxed corners, hallways and bedrooms\": suitability for particular rooms is not in the data; only the 3000 K warm white is supported"},
+{"key":"6b5a414a1d9ff055","sentence":4,"wrong":true,"kind":"promise","why":"\"for easy cleanup\": the data says dishwasher safe, not how easy cleaning is"},
+{"key":"eddae63c6a812ff9","sentence":4,"wrong":true,"kind":"promise","why":"\"Easy to care for\": the data gives only the wash instruction, not that care is easy"},
+{"key":"8f582b68affe0850","sentence":3,"wrong":true,"kind":"promise","why":"\"Easy to use\": the data says how to apply it, not that it is easy"},
+{"key":"61668f1aadc13dfb","sentence":3,"wrong":true,"kind":"promise","why":"\"space to spare\": suggests more than enough writing room; the data gives only the A4 format"},
+{"key":"37be43545f6551eb","sentence":6,"wrong":true,"kind":"promise","why":"\"making it simple to stow with the rest of your kit\": ease of stowing is not in the data, only the own bag and the 44 cm packed length"},
+{"key":"f92ba8c7e291e7ac","sentence":4,"wrong":false,"kind":null,"why":"The words objected to are not in this sentence; brightening a wall is simply what a wall light does"},
+{"key":"05ec9542d81048d5","sentence":4,"wrong":true,"kind":"promise","why":"\"for easy care\": the data gives only the wash instruction, not that care is easy"},
+{"key":"c1573b02bd17ef4d","sentence":4,"wrong":true,"kind":"promise","why":"\"No fuss\": effortless care is not in the data, which asks for regular oiling and no soaking"}
+]

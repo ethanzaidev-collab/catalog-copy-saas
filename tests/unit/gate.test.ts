@@ -76,7 +76,7 @@ describe("statements the data does not back", () => {
     ["Made in Italy.", "risk-claim: Made in Italy"],
     ["BPA-free.", "risk-claim: BPA-free"],
     ["Customers love it.", "risk-claim: Customers love"],
-    ["Rated 4.8 stars.", "risk-claim: Rated"],
+    ["Rated 4.8 stars.", "risk-claim: Rated 4.8 stars"],
     ["Our best bottle.", "risk-claim: best"],
     ["With a ceramic coating.", "not-in-data: ceramic coating"],
     ["Pack of 4 bottles.", "number: 4"],
