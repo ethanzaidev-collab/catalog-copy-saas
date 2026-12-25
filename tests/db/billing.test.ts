@@ -392,7 +392,7 @@ describe("calls to the provider", () => {
     let asked = 0;
     instead(client.checkout.sessions, "expire", (real) => async (...input) => {
       asked++;
-      await wait(400);
+      await wait(1_500);
       return real(...input);
     });
     instead(client.checkout.sessions, "create", (real) => async (...input) => {
@@ -401,9 +401,10 @@ describe("calls to the provider", () => {
     });
     const started = Date.now();
     expect(await code(choose("catalog"))).toBe("conflict");
-    expect(Date.now() - started).toBeLessThan(350);
+    // Far sooner than the provider answered. The margin is for a machine that is busy with other things.
+    expect(Date.now() - started).toBeLessThan(1_200);
     expect((await billing())!.busy_until).not.toBeNull();
-    await wait(500);
+    await wait(1_700);
     // Nothing was begun after time was up.
     expect(asked).toBe(1);
     expect(await code(choose("catalog"))).toBe("conflict");

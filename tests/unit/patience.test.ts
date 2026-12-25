@@ -21,8 +21,8 @@ test("when time is up the answer is no longer waited for, and nothing further is
 });
 
 test("the limit is for all calls together, not for each", async () => {
-  const { call } = patiently(250);
-  const slow = () => new Promise((resolve) => setTimeout(resolve, 100));
+  const { call } = patiently(1_000);
+  const slow = () => new Promise((resolve) => setTimeout(resolve, 400));
   await call(slow);
   await call(slow);
   await expect(call(slow)).rejects.toMatchObject({ name: "TimeoutError" });
