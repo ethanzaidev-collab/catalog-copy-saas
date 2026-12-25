@@ -48,15 +48,20 @@ export async function housekeeping(): Promise<{ resumed: number; synced: number 
   let resumed = 0;
   let synced = 0;
   for (const { team_id: teamId, subscription_id: subscriptionId } of rows) {
-    if (subscriptionId) {
-      await syncSubscription(subscriptionId);
-      synced++;
+    // One team whose subscription cannot be read must not keep the others from going on.
+    try {
+      if (subscriptionId) {
+        await syncSubscription(subscriptionId);
+        synced++;
+      }
+      resumed += await withScope({ teamId }, async (tx) => {
+        await lockCredits(tx, teamId);
+        await openPeriod(tx, teamId);
+        return resumeForCredits(tx, teamId);
+      });
+    } catch (error) {
+      console.error(`housekeeping, team ${teamId}: ${(error as Error).message}`);
     }
-    resumed += await withScope({ teamId }, async (tx) => {
-      await lockCredits(tx, teamId);
-      await openPeriod(tx, teamId);
-      return resumeForCredits(tx, teamId);
-    });
   }
   return { resumed, synced };
 }

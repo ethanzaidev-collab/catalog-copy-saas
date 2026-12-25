@@ -5,8 +5,9 @@
  */
 import Stripe from "stripe";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { PLANS } from "@/core/plans";
 import { StandIn } from "@/dev/payments";
-import { buildStripe, checkoutResult, closeCheckout, createCustomer, forgetCustomer, openCheckout, portal, setEnding, switchPlan, type Billed } from "@/server/payments";
+import { buildStripe, checkoutResult, closeCheckout, createCustomer, createPrice, forgetCustomer, openCheckout, portal, setEnding, switchPlan, type Billed } from "@/server/payments";
 
 const KEY = "sk_test_localstandin";
 const mock = new URL(process.env.STRIPE_MOCK_URL ?? "http://127.0.0.1:8256");
@@ -28,6 +29,7 @@ const billed: Billed = { id: "sub_1", customerId: "cus_1", teamId: "t", plan: "s
 describe("Stripe's description accepts every call we make", () => {
   const client = buildStripe({ secretKey: "sk_test_123", standIn: mock });
   const calls: Record<string, () => Promise<unknown>> = {
+    "make a price": () => createPrice(client, PLANS.studio),
     "make a customer": () => createCustomer(client, { id: "t", name: "Team" }, "owner@people.example"),
     "open a checkout": () => openCheckout(client, { teamId: "t", customerId: "cus_1", plan: "studio", success: "http://localhost/a", cancel: "http://localhost/b" }),
     "look a checkout up": () => checkoutResult(client, "cs_1"),

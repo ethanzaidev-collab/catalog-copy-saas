@@ -167,18 +167,23 @@ export class StandIn {
         this.tell("updated", subscription.id);
       }
     } else if (action === "next-month" && subscription) {
-      if (subscription.cancel_at_period_end) {
-        subscription.status = "canceled";
-        this.tell("deleted", subscription.id);
-      } else {
-        Object.assign(subscription, { start: subscription.end, end: monthAfter(subscription.end), status: customer.cardWorks ? "active" : "past_due" });
-        this.tell("updated", subscription.id);
-      }
+      this.renew(subscription);
     } else if ((action === "cancel" || action === "keep") && subscription) {
       subscription.cancel_at_period_end = action === "cancel";
       this.tell("updated", subscription.id);
     }
     this.save();
+  }
+
+  private renew(subscription: Subscription): void {
+    if (subscription.cancel_at_period_end) {
+      subscription.status = "canceled";
+      this.tell("deleted", subscription.id);
+      return;
+    }
+    const { cardWorks } = this.state.customers[subscription.customer]!;
+    Object.assign(subscription, { start: subscription.end, end: monthAfter(subscription.end), status: cardWorks ? "active" : "past_due" });
+    this.tell("updated", subscription.id);
   }
 
   // --- Events ---------------------------------------------------------------------------------------------
@@ -304,6 +309,8 @@ export class StandIn {
     if (resource === "subscriptions" && second) {
       const subscription = this.state.subscriptions[second];
       if (!subscription) throw missing("subscription", second);
+      // Months that have really passed count too, not only those moved ahead on the account page.
+      while (subscription.status !== "canceled" && subscription.end * 1000 <= Date.now()) this.renew(subscription);
       if (method === "POST") {
         const price = text(form(form(body.items)["0"]).price);
         if (price && !priceOf(price)) throw missing("price", price);

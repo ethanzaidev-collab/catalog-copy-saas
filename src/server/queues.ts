@@ -49,7 +49,8 @@ const patient = { retryLimit: 5, retryDelay: 5, retryBackoff: true, notify: true
 export const QUEUES = [
   { name: deadLetterOf(WRITE_COPY), ...patient },
   { name: deadLetterOf(DELIVER_COPY), ...patient },
-  { name: WRITE_COPY, retryLimit: 3, retryDelay: 2, retryBackoff: true, expireInSeconds: 300, notify: true, deadLetter: deadLetterOf(WRITE_COPY) },
+  // The worker reports every few seconds that it is still writing. When it falls silent, its jobs are given to another.
+  { name: WRITE_COPY, retryLimit: 3, retryDelay: 2, retryBackoff: true, expireInSeconds: 300, heartbeatSeconds: 30, notify: true, deadLetter: deadLetterOf(WRITE_COPY) },
   { name: DELIVER_COPY, ...patient, expireInSeconds: 60, deadLetter: deadLetterOf(DELIVER_COPY) },
   { name: RECHECK_COPY, ...patient, expireInSeconds: 600 },
   { name: SYNC_BILLING, ...patient, retryLimit: 10, expireInSeconds: 60 },

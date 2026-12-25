@@ -12,7 +12,7 @@ import { factsOf, itsRules, rulesFor } from "../checking";
 import { usageOf } from "../credits";
 import type { Tx } from "../db";
 import { OperationError } from "../errors";
-import { limitInTeam } from "../limits";
+import { limitWithin } from "../limits";
 import { enqueueDeliveries, enqueueWriting } from "../queue";
 import { batches, deliveries, drafts, items, products, rulesets, rulesetVersions, type ItemStatus } from "../schema";
 import { finishBatchIfDone } from "../writing";
@@ -32,7 +32,7 @@ export const createBatch = teamOperation({
     readyOnly: z.boolean().default(false),
   }),
   run: async ({ tx, team, userId, audit }, input) => {
-    await limitInTeam(tx, "batch", team.id, 30, 3600, "This team has started 30 batches in the last hour. Wait a while before you start another.");
+    await limitWithin(tx, "batch", team.id, 30, 3600, "This team has started 30 batches in the last hour. Wait a while before you start another.");
     const set = await currentRules(tx, team.id, input.rulesetId);
     const { channel } = rulesFor(set.rules);
     const found = await tx

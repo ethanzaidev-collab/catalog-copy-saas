@@ -3,6 +3,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { asc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { STARTING_SETS } from "@/core/ruleset";
+import { limitWithin } from "../limits";
 import { auditEvents, memberships, people, rulesets, rulesetVersions, teams } from "../schema";
 import { EVERYONE, isOperator, line, OWNER, personOperation, teamOperation } from "./core";
 import { changes } from "./rulesets";
@@ -37,6 +38,8 @@ export const createTeam = personOperation({
   name: "teams.create",
   input: z.strictObject({ personName: line("your name", 80), teamName: line("a team name", 80) }),
   run: async ({ tx, userId }, { personName, teamName }) => {
+    // Every team starts with free credits and may send invitations, so there is an end to how many one person makes.
+    await limitWithin(tx, "team", userId, 5, 24 * 3600, "You have created 5 teams today. Try again tomorrow.");
     await tx.update(people).set({ name: personName }).where(eq(people.id, userId));
     const id = randomUUID();
     await tx.execute(sql`select set_config('app.team_id', ${id}, true)`);

@@ -18,8 +18,8 @@ export async function limit(purpose: string, key: string, max: number, windowSec
 }
 
 /** The same inside an operation. A refused operation is rolled back and does not count, so this limits what gets done, not what is tried. */
-export async function limitInTeam(tx: Tx, purpose: string, teamId: string, max: number, windowSeconds: number, message: string): Promise<void> {
-  if ((await hit(tx, purpose, teamId, windowSeconds)) > max) throw new OperationError("limited", message);
+export async function limitWithin(tx: Tx, purpose: string, key: string, max: number, windowSeconds: number, message: string): Promise<void> {
+  if ((await hit(tx, purpose, key, windowSeconds)) > max) throw new OperationError("limited", message);
 }
 
 async function hit(tx: Tx, purpose: string, key: string, windowSeconds: number): Promise<number> {

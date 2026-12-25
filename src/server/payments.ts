@@ -6,7 +6,7 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import Stripe from "stripe";
-import { planByLookupKey, PLANS, type PlanId } from "@/core/plans";
+import { planByLookupKey, PLANS, type Plan, type PlanId } from "@/core/plans";
 import { env, type PaymentSetting } from "./env";
 import { OperationError } from "./errors";
 
@@ -45,6 +45,18 @@ export async function priceOf(client: Stripe, plan: PlanId): Promise<string> {
   const { data } = await client.prices.list({ lookup_keys: [lookupKey], active: true, limit: 1 });
   if (!data[0]) throw new Error(`no price with the lookup key ${lookupKey}. Run \`npm run payments:setup\`.`);
   return data[0].id;
+}
+
+/** Used once, by scripts/payments-setup.ts. */
+export async function createPrice(client: Stripe, { name, price, lookupKey }: Plan): Promise<string> {
+  const created = await client.prices.create({
+    currency: "usd",
+    unit_amount: price,
+    recurring: { interval: "month" },
+    lookup_key: lookupKey!,
+    product_data: { name: `Factseam ${name}` },
+  });
+  return created.id;
 }
 
 /** The key makes a repeated call return the customer that is already there instead of making a second one. */

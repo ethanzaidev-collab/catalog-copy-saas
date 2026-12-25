@@ -6,7 +6,7 @@ import { usageOf } from "../credits";
 import type { Tx } from "../db";
 import { env } from "../env";
 import { OperationError } from "../errors";
-import { limitInTeam } from "../limits";
+import { limitWithin } from "../limits";
 import { closeCheckout, createCustomer, openCheckout, paymentProblem, portal, readSubscription, setEnding, stripe, switchPlan } from "../payments";
 import { enqueueBillingSync } from "../queue";
 import { batches, credits, items, people, rulesets, subscriptions } from "../schema";
@@ -124,7 +124,7 @@ export const refreshBilling = teamOperation({
   roles: OWNER,
   input: z.strictObject({}),
   run: async ({ tx, team }) => {
-    await limitInTeam(tx, "refresh", team.id, 20, 3600, "The payment provider was asked 20 times in this hour already. Try again later.");
+    await limitWithin(tx, "refresh", team.id, 20, 3600, "The payment provider was asked 20 times in this hour already. Try again later.");
     await enqueueBillingSync(tx, { teamId: team.id });
     return { asked: true as const };
   },

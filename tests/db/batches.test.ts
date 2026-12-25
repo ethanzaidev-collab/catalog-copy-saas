@@ -109,10 +109,11 @@ describe("trying again", () => {
   });
 
   test("jobs that died end up in a queue that is there, and it is the one the worker reads", async () => {
-    const rows = await query<{ name: string; dead_letter: string }>("select name, dead_letter from pgboss.queue where dead_letter is not null order by name", []);
+    const rows = await query("select name, dead_letter, heartbeat_seconds from pgboss.queue where dead_letter is not null order by name", []);
     expect(rows).toEqual([
-      { name: "deliver-copy", dead_letter: "deliver-copy-dead" },
-      { name: "write-copy", dead_letter: "write-copy-dead" },
+      { name: "deliver-copy", dead_letter: "deliver-copy-dead", heartbeat_seconds: null },
+      // A worker that falls silent for this long has lost its jobs to another one.
+      { name: "write-copy", dead_letter: "write-copy-dead", heartbeat_seconds: 30 },
     ]);
   });
 });

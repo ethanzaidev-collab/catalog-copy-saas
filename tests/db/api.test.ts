@@ -40,6 +40,13 @@ describe("the key", () => {
     }
   });
 
+  test("an invented one leaves nothing behind", async () => {
+    const rows = () => admin(async (client) => (await client.query("select 1 from app.rate_limits")).rows.length);
+    const before = await rows();
+    for (let n = 0; n < 5; n++) await fetchCopy("API-3", bearer(`fsk_${crypto.randomUUID().replaceAll("-", "")}`));
+    expect(await rows()).toBe(before);
+  });
+
   test("stops working when it is revoked", async () => {
     const { id, key } = await executeInTeam(operations.createKey, world.people.owner, world.slug, { name: "Short-lived" });
     expect((await fetchCopy("API-3", bearer(key))).status).toBe(200);

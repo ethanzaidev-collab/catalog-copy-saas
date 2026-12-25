@@ -364,6 +364,25 @@ describe("credits", () => {
     expect((await usage()).periodStart.getTime()).toBeGreaterThan(before.getTime());
   });
 
+  test("one team that cannot be looked after does not hold up the others", async () => {
+    const batchId = await startBatch(world.slug, owner(), world.importId);
+    await leave(0);
+    for (const itemId of await itemsOf(batchId)) await write(itemId);
+    await admin((client) => client.query("update app.usage_periods set allowance = allowance + 1 where team_id = $1", [world.teamId]));
+    const broken = await buildWorld("BROKEN");
+    await admin((client) => client.query("update app.subscriptions set subscription_id = 'sub_' || substr(md5(team_id::text), 1, 10), status = 'active', plan = 'studio', period_start = now() - interval '2 months', period_end = now() - interval '1 month' where team_id = $1", [broken.teamId]));
+    const { stripe } = await import("@/server/payments");
+    const client = stripe();
+    const retrieve = client.subscriptions.retrieve;
+    client.subscriptions.retrieve = (() => Promise.reject(new Error("no answer"))) as unknown as typeof retrieve;
+    try {
+      expect((await housekeeping()).resumed).toBeGreaterThan(0);
+    } finally {
+      client.subscriptions.retrieve = retrieve;
+    }
+    expect((await batch(batchId)).status).toBe("running");
+  });
+
   test("one team cannot be charged from inside another", async () => {
     const other = await buildWorld("ELSE");
     const [theirs] = await itemsOf(other.pausedBatchId);

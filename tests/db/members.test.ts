@@ -121,6 +121,13 @@ describe("an invitation", () => {
   });
 });
 
+test("one person creates five teams a day at most", async () => {
+  const caller = await person("Collector");
+  const create = () => code(executeAsPerson(operations.createTeam, caller, { personName: "Collector", teamName: "Another one" }));
+  for (let n = 0; n < 5; n++) expect(await create()).toBe("allowed");
+  expect(await create()).toBe("limited");
+});
+
 describe("the mail that goes with it", () => {
   test("is not sent for an invitation that is no longer open, nor a second time", async () => {
     const id = await invite(address());

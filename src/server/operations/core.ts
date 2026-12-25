@@ -137,11 +137,17 @@ export async function executeWithKey<Schema extends z.ZodType, Output>(operation
   const key = /^Bearer (fsk_[\w-]{32})$/.exec(authorization ?? "")?.[1];
   if (!key) throw refused();
   const hash = keyHash(key);
-  await limit("api", hash, 120, 60, "This key was used more than 120 times in a minute. Slow down a little.");
-  return withScope({}, async (tx) => {
+  const find = async (tx: Tx) => {
     await tx.execute(sql`select set_config('app.key_hash', ${hash}, true)`);
     const [found] = await tx.select({ id: apiKeys.id, teamId: apiKeys.teamId }).from(apiKeys).where(and(eq(apiKeys.hash, hash), isNull(apiKeys.revokedAt)));
     if (!found) throw refused();
+    return found;
+  };
+  // Looked up before it is counted: an invented key leaves nothing in the table of counts.
+  await withScope({}, find);
+  await limit("api", hash, 120, 60, "This key was used more than 120 times in a minute. Slow down a little.");
+  return withScope({}, async (tx) => {
+    const found = await find(tx);
     await tx.execute(sql`select set_config('app.team_id', ${found.teamId}, true)`);
     await tx.update(apiKeys).set({ lastUsedAt: sql`now()` }).where(eq(apiKeys.id, found.id));
     const [team] = await tx.select().from(teams).where(eq(teams.id, found.teamId));
