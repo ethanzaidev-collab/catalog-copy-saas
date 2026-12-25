@@ -1,0 +1,22 @@
+[
+{"key":"358f4ce6d1df4def","sentence":7,"wrong":false,"kind":null,"why":"Restates the Care row (wash cold, line dry); the objection quotes a different sentence."},
+{"key":"dd59fb2934b90ac6","sentence":7,"wrong":true,"kind":"promise","why":"\"a handy companion for weekends away and trips on foot\": suitability for hiking is not in the data; weight and packed length alone do not say it."},
+{"key":"358f4ce6d1df4def","sentence":9,"wrong":true,"kind":"fact","why":"\"Two pillowcases in the same clay are folded inside the sheet\": no pillowcases or other included items in the data."},
+{"key":"8e7fb70fd746f9db","sentence":6,"wrong":true,"kind":"promise","why":"\"journaling on the go\": suggests it is portable; no size, weight or travel use in the data."},
+{"key":"7febca43e079c4e9","sentence":5,"wrong":false,"kind":null,"why":"Everyday carrying is what a tote is plainly for; \"easy bag\" is a loose phrase that states nothing checkable."},
+{"key":"358f4ce6d1df4def","sentence":6,"wrong":true,"kind":"fact","why":"\"It comes off the line without creases, so the iron can stay in the cupboard\": crease-free drying is not in the data, which only says line dry."},
+{"key":"e4c695a411d6cda3","sentence":1,"wrong":true,"kind":"promise","why":"\"comforting\": suggests a soothing effect on the skin; the data gives only the rich balm texture."},
+{"key":"dd59fb2934b90ac6","sentence":1,"wrong":false,"kind":null,"why":"Follows from the capacity of 3 people; friends or a small family are simply who three people may be."},
+{"key":"f9713287723a9b18","sentence":7,"wrong":false,"kind":null,"why":"The 18 x 13 cm size is in the data and a counter spot for something that small follows from it; the rest is mood."},
+{"key":"e09088b51c99ecd2","sentence":0,"wrong":false,"kind":null,"why":"A layer for bed or sofa is what a throw plainly is; \"cozy\" is mood wording that states no checkable property."},
+{"key":"a75f986668876d0f","sentence":2,"wrong":false,"kind":null,"why":"\"Do not bleach\" is copied from the Description; the objection quotes a different sentence."},
+{"key":"521a230ad3b1b3a8","sentence":6,"wrong":false,"kind":null,"why":"Errands and outings are what a tote is plainly for, and the note gives room for books and a jacket; \"easy companion\" states nothing checkable."},
+{"key":"c24d162d9ab9c987","sentence":3,"wrong":true,"kind":"promise","why":"\"A handy size for a shelf, desk or bedside table\": no dimensions in the data, only the weight, so nothing on its size or where it fits."},
+{"key":"3438728a4b42e67f","sentence":6,"wrong":false,"kind":null,"why":"Rewords the note \"For lists, plans and sketches\" together with the A5, grid and sewn binding rows."},
+{"key":"8c9b937a840dc7ca","sentence":7,"wrong":false,"kind":null,"why":"Height, dishwasher safe and microwave safe are in the data; the ease is only the consequence of those two rows."},
+{"key":"dd59fb2934b90ac6","sentence":3,"wrong":true,"kind":"promise","why":"\"for convenient stowing\": the data gives only the packed length, not that stowing is convenient."},
+{"key":"a75f986668876d0f","sentence":3,"wrong":true,"kind":"promise","why":"\"a bedroom favorite\": suggests popularity, which is not in the data."},
+{"key":"9ff0bc40eb3524ce","sentence":2,"wrong":false,"kind":null,"why":"Navy is in the data; \"easy to style\" is a matter of taste about a color and states nothing a buyer could check."},
+{"key":"a86fd24b53c8b435","sentence":6,"wrong":true,"kind":"promise","why":"\"simple to stow in your car or with the rest of your camping kit\": the data says only that it packs into its own bag; no packed size and nothing on ease of stowing."},
+{"key":"1f5f0f9df4e49e70","sentence":3,"wrong":false,"kind":null,"why":"\"Good candle\" is empty praise like \"a nice gift\": it names no property, performance or suitability a buyer could check; the quiet evening scent is in the Description."}
+]

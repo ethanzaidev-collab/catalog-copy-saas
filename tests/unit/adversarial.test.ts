@@ -79,7 +79,35 @@ test("signs that write a size, or stand in the data, are fine", () => {
   for (const text of ["Lark® Lamp", "20 × 30 cm", "Size: 20 × 30 cm | Lark® Lamp", "Recommended age: 3+ years", "Bulb: E27 ♻"]) expect(flagged(lamp, text), text).toBe(false);
   expect(flagged(bottle, "Stainless steel + cork.")).toBe(false);
   const rings = product("Moor Rings", "Toys", { "Recommended age": "3 years and up" });
-  expect([flagged(rings, "Age 3+"), flagged(rings, "Age 2+")]).toEqual([false, true]);
+  expect([flagged(rings, "Age 3+"), flagged(rings, "Age 2+"), flagged(product("Moor Rings", "Toys", { "Recommended age": "18 months and up", Pieces: "3" }), "3+ pieces")]).toEqual([false, true, true]);
+});
+
+// --- What a "not" covers ---------------------------------------------------------------------------------------
+
+const pan = product("Heath Pan", "Kitchen", { Material: "Steel", "Microwave safe": "No", "Oven safe": "Yes", Care: "Not dishwasher safe" });
+pan.fields.push({ id: "f30", label: "Description", value: "Rub in a drop of oil now and then. It will outlive you.", kind: "text" });
+test.each([
+  // Said by the data, so it may be said.
+  [false, "Not microwave safe."],
+  [false, "Not safe for the dishwasher or the microwave."],
+  [false, "Not dishwasher safe, but oven safe."],
+  [false, "Keep it out of the microwave."],
+  [false, "Keep it away from heavy rain."],
+  // The shop's own sentence, word for word.
+  [false, "Rub in a drop of oil now and then."],
+  // The "not" ends before the claim does.
+  [true, "It is not large but dishwasher safe."],
+  [true, "It is not large and is dishwasher safe."],
+  // Only half of it is in the data.
+  [true, "Not oven safe."],
+  [true, "Not waterproof."],
+  [true, "Rub in a liter of oil now and then."],
+] as const)("marked: %s, %s", (wrong, text) => {
+  expect(flagged(pan, text)).toBe(wrong);
+});
+test("what is stored is what was checked", () => {
+  const { title } = cleanCopy({ title: { text: "Ｓｔｅｅｌ\u200b  ﬁnish", sources: [] }, bullets: [], description: [] });
+  expect(title.text).toBe("Steel finish");
 });
 
 // --- Every row of every product -------------------------------------------------------------------------------
