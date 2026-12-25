@@ -9,8 +9,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import OpenAI from "openai";
 import { zodTextFormat } from "openai/helpers/zod";
-import type { z } from "zod";
-import { modelsFromAsk, type Ask, type Models } from "@/core/writer/ask";
+import { DECLINED, modelsFromAsk, parseAnswer, type Ask, type Models } from "@/core/writer/ask";
 import { offlineWriter } from "@/core/writer/offline";
 import { WriterStopped } from "@/core/writer/types";
 import type { LlmSetting } from "./env";
@@ -19,19 +18,6 @@ import type { LlmSetting } from "./env";
 const MAX_TOKENS = 8_000;
 const TIMEOUT = 90_000;
 
-function parse<Shape extends z.ZodType>(text: string, shape: Shape): z.output<Shape> {
-  let json: unknown;
-  try {
-    json = JSON.parse(text);
-  } catch {
-    throw new Error("the model's answer was not JSON");
-  }
-  const parsed = shape.safeParse(json);
-  if (!parsed.success) throw new Error("the model's answer did not have the expected shape");
-  return parsed.data;
-}
-
-const DECLINED = "The model declined to write about this product. Write the copy by hand, or look at what the product data says.";
 const REFUSED = "The model provider refused our key or does not know the model. Whoever runs this service has to look at its settings.";
 
 /** A key or a model name does not get better by trying again. Everything else may, so it goes back to the queue. */
@@ -54,7 +40,7 @@ function askAnthropic(apiKey: string, baseURL?: string): Ask {
     if (answer.stop_reason === "refusal") throw new WriterStopped(DECLINED);
     if (answer.stop_reason !== "end_turn") throw new Error(`the model stopped early: ${answer.stop_reason}`);
     const text = answer.content.flatMap((block) => (block.type === "text" ? [block.text] : [])).join("");
-    return { value: parse(text, shape), tokens: { input: answer.usage.input_tokens, output: answer.usage.output_tokens } };
+    return { value: parseAnswer(text, shape), tokens: { input: answer.usage.input_tokens, output: answer.usage.output_tokens } };
   };
 }
 
@@ -69,7 +55,7 @@ function askOpenAi(apiKey: string, baseURL?: string): Ask {
     if (parts.some((part) => part.type === "refusal") || answer.incomplete_details?.reason === "content_filter") throw new WriterStopped(DECLINED);
     if (answer.status !== "completed") throw new Error(`the model stopped early: ${answer.incomplete_details?.reason ?? answer.status}`);
     const text = parts.flatMap((part) => (part.type === "output_text" ? [part.text] : [])).join("");
-    return { value: parse(text, shape), tokens: { input: answer.usage?.input_tokens ?? 0, output: answer.usage?.output_tokens ?? 0 } };
+    return { value: parseAnswer(text, shape), tokens: { input: answer.usage?.input_tokens ?? 0, output: answer.usage?.output_tokens ?? 0 } };
   };
 }
 

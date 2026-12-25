@@ -7,12 +7,14 @@ if (!existsSync(".env")) {
   process.exit(1);
 }
 const built = process.argv.includes("--built");
+/** tools/chatgpt-plan brings a worker of its own. */
+const worker = process.argv.find((argument) => argument.startsWith("--worker="))?.slice("--worker=".length) ?? "src/worker/main.ts";
 const node = (...args: string[]) => ["--env-file=.env", "--import", "tsx", "--conditions=react-server", ...args];
 const parts: [string, string[]][] = [
   ["mailbox", node("src/dev/mailbox.ts")],
   ["payments", node("src/dev/payments-server.ts")],
   ["shop", node("src/dev/shop-server.ts")],
-  ["worker", node("src/worker/main.ts")],
+  ["worker", node(worker)],
   ["web", ["node_modules/next/dist/bin/next", built ? "start" : "dev", "-p", "8250", "-H", "127.0.0.1"]],
 ];
 

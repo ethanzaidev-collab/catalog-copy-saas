@@ -10,6 +10,21 @@ export interface Models {
   reader: SecondReader | undefined;
 }
 
+export const DECLINED = "The model declined to write about this product. Write the copy by hand, or look at what the product data says.";
+
+/** A model asked for JSON of a given shape usually returns it. "Usually" is why this exists. */
+export function parseAnswer<Shape extends z.ZodType>(text: string, shape: Shape): z.output<Shape> {
+  let json: unknown;
+  try {
+    json = JSON.parse(text);
+  } catch {
+    throw new Error("the model's answer was not JSON");
+  }
+  const parsed = shape.safeParse(json);
+  if (!parsed.success) throw new Error("the model's answer did not have the expected shape");
+  return parsed.data;
+}
+
 const spent = (tokens: Tokens | undefined) => (tokens ? { tokens } : {});
 
 export function modelsFromAsk(ask: Ask, { provider, model, readerModel }: { provider: Writer["provider"]; model: string; readerModel: string | undefined }): Models {
