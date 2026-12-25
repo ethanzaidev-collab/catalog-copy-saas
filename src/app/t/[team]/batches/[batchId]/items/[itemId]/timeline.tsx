@@ -1,9 +1,9 @@
 import type { Copy } from "@/core/types";
 import { descriptionText, lengthOf } from "@/core/types";
 import { Changes } from "@/ui/copy";
+import { When } from "@/ui/when";
 import type { Item } from "./review";
 
-const when = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 const DECISIONS = { approved: "approved this copy", edited: "edited this copy", rejected: "rejected this copy", reopened: "opened this copy again" };
 
 const asText = (copy: Copy) => [copy.title.text, ...copy.bullets.map((bullet) => bullet.text), descriptionText(copy)].join("\n");
@@ -29,7 +29,7 @@ export function Timeline({ item, mayRestore, onRestore }: { item: Item; mayResto
           if (decision) {
             return (
               <li key={key}>
-                <span className="hint">{when.format(at)}</span> {decision.by || "A former member"} {DECISIONS[decision.action]}
+                <span className="hint"><When at={at} as="minute" /></span> {decision.by || "A former member"} {DECISIONS[decision.action]}
                 {decision.note ? `. ${decision.note}` : ""}
               </li>
             );
@@ -38,7 +38,7 @@ export function Timeline({ item, mayRestore, onRestore }: { item: Item; mayResto
           const author = version.author === "person" ? `${version.by || "A former member"} edited this copy` : version.author === "file" ? "Taken from the shop’s file" : `Written by the ${version.model}`;
           return (
             <li key={key}>
-              <span className="hint">{when.format(at)}</span> {author}, version {version.version}.
+              <span className="hint"><When at={at} as="minute" /></span> {author}, version {version.version}.
               {earlier && (
                 <details className="mt-1">
                   <summary className="link w-fit">What changed</summary>

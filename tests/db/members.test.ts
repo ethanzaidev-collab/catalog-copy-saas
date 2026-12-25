@@ -73,7 +73,17 @@ describe("an invitation", () => {
     const email = address();
     const guest = await person("Guest", email);
     const id = await invite(email);
-    const outcomes = await Promise.all([answer(guest, id), answer(guest, id), answer(guest, id)].map(code));
+    const outcomes = await admin(async (client) => {
+      // All three have seen the invitation open before the first of them can close it.
+      await client.query("begin");
+      await client.query("select 1 from app.invitations where id = $1 for update", [id]);
+      const answers = Promise.all([answer(guest, id), answer(guest, id), answer(guest, id)].map(code));
+      // From a connection of its own: inside a transaction PostgreSQL shows this list as it was at the first look.
+      const waiting = () => admin(async (other) => (await other.query("select 1 from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'")).rows.length);
+      await expect.poll(waiting).toBe(3);
+      await client.query("commit");
+      return answers;
+    });
     expect(outcomes.filter((outcome) => outcome === "allowed")).toHaveLength(1);
     const { rows } = await executeInTeam(operations.listRecord, world.people.owner, world.slug, {});
     expect(rows.filter((row) => row.action === "member.joined")).toHaveLength(1);

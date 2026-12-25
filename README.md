@@ -45,6 +45,7 @@ A multi-tenant SaaS that writes product copy for online shops and checks every s
 - **No request has gone to Stripe.** The calls are held against [stripe-mock](https://github.com/stripe/stripe-mock), which knows Stripe's API description and no state. The stand-in knows no taxes, trials, coupons, partial amounts or invoices.
 - The shop is a stand-in on the same machine. There is no connection to a real shop system.
 - Deleting a team keeps the accounts of its members, because they may belong to other teams. There is no page yet to delete an account. The payment provider keeps its own records of past payments.
+- Every new team starts with free credits, and one person can create five teams a day. Nothing else stops somebody from collecting them.
 - Copy is checked in English only.
 - The Google file follows the published format and has not been uploaded to Merchant Center. It holds the id, title and description; the other fields Google needs have to come from the shop's main feed.
 - The sales channels, their limits, the plans and their prices are invented.

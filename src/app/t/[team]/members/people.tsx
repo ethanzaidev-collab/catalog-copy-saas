@@ -3,6 +3,7 @@
 import { useActionState, useState, useTransition } from "react";
 import type { Role } from "@/server/schema";
 import { Problem } from "@/ui/shell";
+import { When } from "@/ui/when";
 import { createKey, deleteTeam, invite, leaveTeam, removeMember, revokeKey, setRole, withdrawInvitation, type FormState } from "./actions";
 
 const ROLES: { value: Role; name: string; may: string }[] = [
@@ -127,7 +128,6 @@ export function Leave({ team }: { team: string }) {
   );
 }
 
-const day = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" });
 
 export function Keys({ team, keys }: { team: string; keys: { id: string; name: string; shown: string; createdAt: Date; lastUsedAt: Date | null }[] }) {
   const [state, submit, busy] = useActionState<FormState & { key?: string }, FormData>(createKey.bind(null, team), {});
@@ -151,7 +151,7 @@ export function Keys({ team, keys }: { team: string; keys: { id: string; name: s
               <span className="min-w-0 flex-1 basis-48">
                 <span className="font-semibold">{key.name}</span>
                 <span className="hint block">
-                  {key.shown}…, made on {day.format(key.createdAt)}, {key.lastUsedAt ? `last used on ${day.format(key.lastUsedAt)}` : "not used yet"}
+                  {key.shown}…, made on <When at={key.createdAt} as="day" />, {key.lastUsedAt ? <>last used on <When at={key.lastUsedAt} as="day" /></> : "not used yet"}
                 </span>
               </span>
               <Twice label="Revoke" sure={`Revoke ${key.name}`} busy={revoking} onSure={() => run(() => revokeKey(team, key.id))} />

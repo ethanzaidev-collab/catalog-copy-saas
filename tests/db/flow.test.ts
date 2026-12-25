@@ -1,13 +1,15 @@
 /** The path of a product from the file to the export, and what happens when a step is repeated, raced or fails. */
+import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import type { Copy } from "@/core/types";
-import { closeDatabase } from "@/server/db";
+import { closeDatabase, withScope } from "@/server/db";
 import { OperationError } from "@/server/errors";
 import { limit } from "@/server/limits";
 import { operations } from "@/server/operations";
 import { executeAsPerson, executeInTeam } from "@/server/operations/core";
 import { closeQueue } from "@/server/queue";
-import { giveUp, writeItem } from "@/server/writing";
+import { items } from "@/server/schema";
+import { finishBatchIfDone, giveUp, writeItem } from "@/server/writing";
 import { admin, buildWorld, csvFor, HONEST, itemsOf, LYING, MAPPING, person, PLAIN_MAPPING, startBatch, writerOf, type World } from "../support/world";
 
 let world: World;
@@ -71,12 +73,24 @@ describe("writing", () => {
     expect((await item(itemId!)).draft?.version).toBe(1);
   });
 
-  test("items that finish at the same moment still finish the batch", async () => {
-    for (let round = 0; round < 5; round++) {
-      const batchId = await startBatch(world.slug, owner(), null);
-      await Promise.all((await itemsOf(batchId)).map((itemId) => writeItem({ teamId: world.teamId, itemId }, writerOf(HONEST))));
-      expect((await batch(batchId)).status).toBe("finished");
-    }
+  test("the last two items finishing at the same moment still finish the batch", async () => {
+    const batchId = await startBatch(world.slug, owner(), null);
+    const [first, ...others] = await itemsOf(batchId);
+    const last = others.pop()!;
+    for (const itemId of others) await writeItem({ teamId: world.teamId, itemId }, writerOf(HONEST));
+    // Each has stored its own item and cannot see the other's yet when it asks whether the batch is done.
+    let stored = 0;
+    let open = () => {};
+    const both = new Promise<void>((resolve) => (open = resolve));
+    const finish = (itemId: string) =>
+      withScope({ teamId: world.teamId }, async (tx) => {
+        await tx.update(items).set({ status: "ready" }).where(eq(items.id, itemId));
+        if (++stored === 2) open();
+        await both;
+        await finishBatchIfDone(tx, batchId);
+      });
+    await Promise.all([finish(first!), finish(last)]);
+    expect((await batch(batchId)).status).toBe("finished");
   });
 
   test("one item that fails for good does not stop the rest", async () => {

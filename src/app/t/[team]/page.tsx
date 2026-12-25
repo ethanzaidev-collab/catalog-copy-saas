@@ -3,11 +3,11 @@ import Link from "next/link";
 import { operations } from "@/server/operations";
 import { batchTitle } from "@/ui/batch";
 import { PageHead } from "@/ui/shell";
+import { When } from "@/ui/when";
 import { read, readOwn } from "@/web/call";
 
 export const metadata: Metadata = { title: "Batches" };
 
-const when = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 
 export default async function Batches({ params }: PageProps<"/t/[team]">) {
   const { team } = await params;
@@ -49,7 +49,7 @@ export default async function Batches({ params }: PageProps<"/t/[team]">) {
                     </Link>
                     {batch.status !== "finished" && <span className="hint ml-3">{batch.status === "running" ? "running" : batch.pauseReason === "credits" ? "out of credits" : "paused"}</span>}
                   </td>
-                  <td className="px-4 py-2.5 text-muted">{when.format(batch.createdAt)}</td>
+                  <td className="px-4 py-2.5 text-muted"><When at={batch.createdAt} as="minute" /></td>
                   <td className="px-4 py-2.5 text-right">{batch.total.toLocaleString("en-US")}</td>
                   <td className={`px-4 py-2.5 text-right ${batch.counts.flagged > 0 ? "font-semibold text-missing" : ""}`}>{batch.counts.flagged}</td>
                   <td className="px-4 py-2.5 text-right">{batch.counts.ready}</td>

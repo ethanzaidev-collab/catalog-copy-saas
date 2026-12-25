@@ -8,6 +8,7 @@ import { charge } from "@/server/credits";
 import { OperationError } from "@/server/errors";
 import { operations } from "@/server/operations";
 import { executeInTeam } from "@/server/operations/core";
+import { stripe } from "@/server/payments";
 import { closeQueue } from "@/server/queue";
 import { giveUp, writeItem } from "@/server/writing";
 import { provider } from "../support/standins";
@@ -107,16 +108,32 @@ describe("the messages of the provider", () => {
     expect((await billing())!.subscription_id).toBe(id);
   });
 
-  test("two answers read at the same time cannot overwrite each other the wrong way round", async () => {
+  test("an answer that was read first and arrives last does not overwrite a newer one", async () => {
     const id = await subscribe();
-    const { customer_id: customer } = (await billing())!;
-    for (let round = 0; round < 5; round++) {
-      provider.act(customer, round % 2 === 0 ? "cancel" : "keep");
-      const first = syncSubscription(id);
-      provider.act(customer, round % 2 === 0 ? "keep" : "cancel");
-      await Promise.all([first, syncSubscription(id), syncSubscription(id)]);
-      expect((await usage()).endsWithPeriod).toBe(round % 2 !== 0);
+    const client = stripe();
+    const { retrieve } = client.subscriptions;
+    let read = () => {};
+    const hasRead = new Promise<void>((resolve) => (read = resolve));
+    let calls = 0;
+    client.subscriptions.retrieve = (async (which: string) => {
+      const answer = await retrieve.call(client.subscriptions, which);
+      if (++calls === 1) {
+        read();
+        // Long enough for the second one to overtake, if nothing stops it.
+        await new Promise((resolve) => setTimeout(resolve, 400));
+      }
+      return answer;
+    }) as unknown as typeof retrieve;
+    try {
+      const slow = syncSubscription(id);
+      await hasRead;
+      provider.act((await billing())!.customer_id, "cancel");
+      await Promise.all([slow, syncSubscription(id)]);
+    } finally {
+      client.subscriptions.retrieve = retrieve;
     }
+    expect(calls).toBe(2);
+    expect((await usage()).endsWithPeriod).toBe(true);
   });
 
   test("something this app has no use for is accepted and put aside", async () => {
@@ -304,6 +321,10 @@ describe("credits", () => {
     await giveUp(job, "no answer");
     expect(await counted()).toEqual(before);
     await executeInTeam(operations.retryBatch, owner(), world.slug, { batchId });
+    // The second time it is given up before anybody took it, so there is nothing to give back.
+    await giveUp(job, "interrupted");
+    expect(await counted()).toEqual(before);
+    await executeInTeam(operations.retryBatch, owner(), world.slug, { batchId });
     await write(first!);
     expect(await counted()).toEqual([before[0]! + 1, before[1]! + 1]);
   });
@@ -371,7 +392,6 @@ describe("credits", () => {
     await admin((client) => client.query("update app.usage_periods set allowance = allowance + 1 where team_id = $1", [world.teamId]));
     const broken = await buildWorld("BROKEN");
     await admin((client) => client.query("update app.subscriptions set subscription_id = 'sub_' || substr(md5(team_id::text), 1, 10), status = 'active', plan = 'studio', period_start = now() - interval '2 months', period_end = now() - interval '1 month' where team_id = $1", [broken.teamId]));
-    const { stripe } = await import("@/server/payments");
     const client = stripe();
     const retrieve = client.subscriptions.retrieve;
     client.subscriptions.retrieve = (() => Promise.reject(new Error("no answer"))) as unknown as typeof retrieve;

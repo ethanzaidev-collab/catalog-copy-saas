@@ -2,13 +2,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { operations } from "@/server/operations";
 import { PageHead, Wordmark } from "@/ui/shell";
+import { When } from "@/ui/when";
 import { readOperator } from "@/web/call";
 import { Again } from "./again";
 
 export const metadata: Metadata = { title: "Operator" };
 
 const number = (value: number) => value.toLocaleString("en-US");
-const when = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 /** In the order they are shown. */
 const QUEUES: Record<string, string> = {
   "write-copy": "Writing copy",
@@ -92,7 +92,7 @@ export default async function Operator() {
                     {job.team && `, ${job.team}`}
                     <span className="block text-muted">
                       {job.error ?? "No reason was recorded."} {job.attempts} {job.attempts === 1 ? "attempt" : "attempts"}
-                      {job.at && `, the last on ${when.format(job.at)}`}.
+                      {job.at && <>, the last on <When at={job.at} as="minute" /></>}.
                     </span>
                   </span>
                   <Again kind="job" queue={job.queue} jobId={job.id} label="Try again" />
@@ -139,7 +139,7 @@ export default async function Operator() {
                     <td className={`${cell} text-right`}>
                       {number(team.tokensIn)}, {number(team.tokensOut)}
                     </td>
-                    <td className={`${cell} text-muted`}>{team.lastWritten ? when.format(team.lastWritten) : ""}</td>
+                    <td className={`${cell} text-muted`}>{team.lastWritten && <When at={team.lastWritten} as="minute" />}</td>
                   </tr>
                 ))}
               </tbody>
@@ -167,7 +167,7 @@ export default async function Operator() {
                 <tbody>
                   {events.map((event) => (
                     <tr key={event.id} className="border-b border-line">
-                      <td className={`${cell} whitespace-nowrap text-muted`}>{when.format(event.receivedAt)}</td>
+                      <td className={`${cell} whitespace-nowrap text-muted`}><When at={event.receivedAt} as="minute" /></td>
                       <td className={cell}>{event.type}</td>
                       <td className={cell}>{event.outcome ?? "waiting"}</td>
                     </tr>

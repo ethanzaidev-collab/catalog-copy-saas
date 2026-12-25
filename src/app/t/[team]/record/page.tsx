@@ -3,11 +3,11 @@ import Link from "next/link";
 import { operations } from "@/server/operations";
 import { inWords, valuesOf } from "@/ui/record";
 import { PageHead } from "@/ui/shell";
+import { When } from "@/ui/when";
 import { read } from "@/web/call";
 
 export const metadata: Metadata = { title: "Record" };
 
-const when = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit" });
 
 export default async function RecordPage({ params, searchParams }: PageProps<"/t/[team]/record">) {
   const { team } = await params;
@@ -35,7 +35,7 @@ export default async function RecordPage({ params, searchParams }: PageProps<"/t
               const values = valuesOf(row.detail);
               return (
                 <tr key={row.id} className="border-b border-line align-top">
-                  <td className="px-4 py-2 whitespace-nowrap text-muted">{when.format(row.at)}</td>
+                  <td className="px-4 py-2 whitespace-nowrap text-muted"><When at={row.at} as="full" /></td>
                   <td className="px-4 py-2 whitespace-nowrap">{row.by}</td>
                   <td className="w-full px-4 py-2">
                     {inWords(row.action, row.detail)}

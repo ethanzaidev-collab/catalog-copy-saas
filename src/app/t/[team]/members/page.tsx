@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 import { operations } from "@/server/operations";
 import { PageHead } from "@/ui/shell";
+import { When } from "@/ui/when";
 import { read, readOwn } from "@/web/call";
 import { DeleteTeam, InviteForm, Keys, Leave, MemberActions, Withdraw } from "./people";
 
 export const metadata: Metadata = { title: "Team" };
 
-const day = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" });
 const ROLES = { owner: "Owner", editor: "Editor", reviewer: "Reviewer" };
 
 export default async function Team({ params }: PageProps<"/t/[team]/members">) {
@@ -46,7 +46,7 @@ export default async function Team({ params }: PageProps<"/t/[team]/members">) {
                     <span className="min-w-0 flex-1 basis-48 [overflow-wrap:anywhere]">
                       {invitation.email}
                       <span className="hint block">
-                        {ROLES[invitation.role]}, open until {day.format(invitation.expiresAt)}
+                        {ROLES[invitation.role]}, open until <When at={invitation.expiresAt} as="day" />
                       </span>
                     </span>
                     {mayChange && <Withdraw team={team} invitationId={invitation.id} email={invitation.email} />}

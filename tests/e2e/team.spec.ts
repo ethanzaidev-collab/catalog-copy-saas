@@ -22,12 +22,16 @@ test("a colleague is invited, joins, changes role and is removed", async ({ page
   await expect.poll(async () => (await mailTo(email)).length, { timeout: 15_000 }).toBe(1);
   expect((await mailTo(email))[0]!.text).toContain("Ada Quist would like you to join Harrow Lane as a reviewer.");
 
-  const guest = await (await browser.newContext()).newPage();
+  const guest = await (await browser.newContext({ timezoneId: "Pacific/Auckland" })).newPage();
   await signIn(guest, email);
   await expect(guest.getByText("Harrow Lane invites you to join as a reviewer.")).toBeVisible();
   await guest.getByLabel("Your name").first().fill("Bo Tarn");
   await guest.getByRole("button", { name: "Join the team" }).click();
   await guest.waitForURL(`**/t/${team}`);
+  // Times are shown as they are where the reader is, not where the server is.
+  const time = guest.locator("tbody time").first();
+  const there = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Pacific/Auckland" });
+  await expect(time).toHaveText(there.format(new Date((await time.getAttribute("datetime"))!)));
   // A reviewer approves, and neither exports nor sees the plan's buttons.
   await guest.goto(batch);
   await guest.getByRole("button", { name: "Approve the 1 that passed" }).click();

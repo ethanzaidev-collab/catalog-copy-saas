@@ -3,12 +3,12 @@ import Link from "next/link";
 import { operations } from "@/server/operations";
 import { rulesInWords } from "@/ui/rules";
 import { PageHead } from "@/ui/shell";
+import { When } from "@/ui/when";
 import { read, readOwn } from "@/web/call";
 import { PolicyForm } from "./policy";
 
 export const metadata: Metadata = { title: "Rules" };
 
-const when = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" });
 
 export default async function Rules({ params }: PageProps<"/t/[team]/rules">) {
   const { team } = await params;
@@ -43,7 +43,13 @@ export default async function Rules({ params }: PageProps<"/t/[team]/rules">) {
                     <span className="font-semibold">{set.name}</span>
                   )}
                   <span className="hint">
-                    {set.version === 1 && !set.savedBy ? "Came with the team" : `Version ${set.version}, saved by ${set.savedBy ?? "a former member"} on ${when.format(set.savedAt)}`}
+                    {set.version === 1 && !set.savedBy ? (
+                      "Came with the team"
+                    ) : (
+                      <>
+                        Version {set.version}, saved by {set.savedBy ?? "a former member"} on <When at={set.savedAt} as="day" />
+                      </>
+                    )}
                   </span>
                 </p>
                 {set.name !== set.channel && <p>For: {set.channel}</p>}
