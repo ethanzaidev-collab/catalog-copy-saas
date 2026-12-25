@@ -1,0 +1,132 @@
+/** The tables as Drizzle sees them. db/migrations is the source of truth; tests/db/schema.test.ts compares the two. */
+import { bigint, integer, jsonb, pgSchema, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import type { ImportReport, Mapping } from "@/core/csv/read";
+import type { Copy, Field, Report, Voice } from "@/core/types";
+
+const app = pgSchema("app");
+const auth = pgSchema("auth");
+const at = (name: string) => timestamp(name, { withTimezone: true });
+
+export const ROLES = ["owner", "editor", "reviewer"] as const;
+export type Role = (typeof ROLES)[number];
+export type ItemStatus = "queued" | "generating" | "ready" | "flagged" | "approved" | "rejected" | "failed";
+export type BatchStatus = "running" | "paused" | "finished";
+
+/** Only the three columns the app's role may read. */
+export const people = auth.table("user", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  email: text("email").notNull(),
+});
+
+export const teams = app.table("teams", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  slug: text("slug").notNull(),
+  name: text("name").notNull(),
+  createdAt: at("created_at").notNull().defaultNow(),
+});
+
+export const memberships = app.table(
+  "memberships",
+  {
+    teamId: uuid("team_id").notNull(),
+    userId: text("user_id").notNull(),
+    role: text("role").$type<Role>().notNull(),
+    createdAt: at("created_at").notNull().defaultNow(),
+  },
+  (table) => [primaryKey({ columns: [table.teamId, table.userId] })],
+);
+
+export const imports = app.table("imports", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  teamId: uuid("team_id").notNull(),
+  filename: text("filename").notNull(),
+  encoding: text("encoding").notNull(),
+  delimiter: text("delimiter").notNull(),
+  headers: jsonb("headers").$type<string[]>().notNull(),
+  rawText: text("raw_text"),
+  mapping: jsonb("mapping").$type<Mapping>(),
+  report: jsonb("report").$type<ImportReport>(),
+  status: text("status").$type<"mapping" | "done">().notNull().default("mapping"),
+  createdBy: text("created_by").notNull(),
+  createdAt: at("created_at").notNull().defaultNow(),
+});
+
+export const products = app.table("products", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  teamId: uuid("team_id").notNull(),
+  importId: uuid("import_id"),
+  sku: text("sku").notNull(),
+  name: text("name").notNull(),
+  category: text("category").notNull().default(""),
+  fields: jsonb("fields").$type<Field[]>().notNull(),
+  updatedAt: at("updated_at").notNull().defaultNow(),
+});
+
+export const batches = app.table("batches", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  teamId: uuid("team_id").notNull(),
+  channel: text("channel").notNull(),
+  voice: jsonb("voice").$type<Voice>().notNull(),
+  status: text("status").$type<BatchStatus>().notNull().default("running"),
+  total: integer("total").notNull(),
+  createdBy: text("created_by").notNull(),
+  createdAt: at("created_at").notNull().defaultNow(),
+  finishedAt: at("finished_at"),
+});
+
+export const items = app.table("items", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  teamId: uuid("team_id").notNull(),
+  batchId: uuid("batch_id").notNull(),
+  productId: uuid("product_id").notNull(),
+  position: integer("position").notNull(),
+  status: text("status").$type<ItemStatus>().notNull().default("queued"),
+  latestVersion: integer("latest_version").notNull().default(0),
+  error: text("error"),
+  updatedAt: at("updated_at").notNull().defaultNow(),
+});
+
+export const drafts = app.table("drafts", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  teamId: uuid("team_id").notNull(),
+  itemId: uuid("item_id").notNull(),
+  version: integer("version").notNull(),
+  copy: jsonb("copy").$type<Copy>().notNull(),
+  report: jsonb("report").$type<Report>().notNull(),
+  author: text("author").$type<"model" | "person">().notNull(),
+  model: text("model"),
+  createdBy: text("created_by"),
+  createdAt: at("created_at").notNull().defaultNow(),
+});
+
+export const decisions = app.table("decisions", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  teamId: uuid("team_id").notNull(),
+  itemId: uuid("item_id").notNull(),
+  draftId: uuid("draft_id").notNull(),
+  action: text("action").$type<"approved" | "edited" | "rejected" | "reopened">().notNull(),
+  userId: text("user_id").notNull(),
+  note: text("note"),
+  createdAt: at("created_at").notNull().defaultNow(),
+});
+
+export const auditEvents = app.table("audit_events", {
+  id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+  teamId: uuid("team_id").notNull(),
+  actorId: text("actor_id"),
+  action: text("action").notNull(),
+  target: text("target"),
+  detail: jsonb("detail").$type<Record<string, unknown>>().notNull().default({}),
+  createdAt: at("created_at").notNull().defaultNow(),
+});
+
+export const rateLimits = app.table(
+  "rate_limits",
+  {
+    bucket: text("bucket").notNull(),
+    windowStart: at("window_start").notNull(),
+    hits: integer("hits").notNull().default(1),
+  },
+  (table) => [primaryKey({ columns: [table.bucket, table.windowStart] })],
+);
