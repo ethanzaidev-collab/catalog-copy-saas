@@ -3,6 +3,7 @@ import { parse } from "csv-parse/sync";
 import iconv from "iconv-lite";
 import { describe, expect, test } from "vitest";
 import { checkMapping, decode, FileError, readProducts, readTable, suggestMapping } from "@/core/csv/read";
+import { googleFeed } from "@/core/csv/feed";
 import { safeCell, toCsv } from "@/core/csv/write";
 
 const read = (text: string) => {
@@ -29,6 +30,12 @@ describe("decoding", () => {
     expect(() => decode(Buffer.from("PK\u0003\u0004\u0000\u0000"))).toThrow(/Export the sheet as CSV/);
     expect(() => decode(new Uint8Array(5_000_001))).toThrow(/larger than 5 MB/);
   });
+});
+
+test("UTF-16 can hold what a database does not take", () => {
+  const utf16 = (text: string) => new Uint8Array(Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(text, "utf16le")]));
+  expect(decode(utf16("SKU,Name\n1,Half \ud83d pair\n")).text).toContain("Half \ufffd pair");
+  expect(() => decode(utf16("SKU,Name\n1,Zero \0 byte\n"))).toThrow(FileError);
 });
 
 describe("reading rows", () => {
@@ -89,6 +96,13 @@ describe("mapping", () => {
       expect(checkMapping({ ...base, ...wrong }, headers), JSON.stringify(wrong)).toBeTypeOf("string");
     }
   });
+});
+
+test("a tab or a line break in a value does not start a new cell of the Google file", () => {
+  const ai = { title: true, bullets: true, description: false };
+  const [, line, end] = googleFeed([{ id: "A\t1", title: "Two\nlines", description: "One\r\n\ttwo", ai }]).split("\n");
+  expect(line).toBe('A 1\t\ttrained_algorithmic_media:"Two lines"\tOne two\t');
+  expect(end).toBe("");
 });
 
 describe("writing", () => {

@@ -1,10 +1,12 @@
 # Factseam
 
-A multi-tenant SaaS that writes product copy for online shops and checks every statement against the product data. What the data does not say is stopped before anybody reads it.
+A multi-tenant SaaS that writes product copy for online shops and checks every statement against the product data. A claim the data does not back is marked and waits for a person.
 
 *This is a personal demo project on synthetic data. The shops, people and products in it are invented.*
 
-> Work in progress. Everything below runs today. What is missing is the measurement: how much the check misses, and what real models write, has not been measured yet, so there are no quality figures here.
+> Work in progress: screenshots and a video are still to come. Everything below runs today.
+
+**Measured on 110 products held out for one blind run,** with Claude Sonnet 5.6 as the writer: with an ordinary short prompt, 25 of 110 texts said something the product data does not say, 36 sentences in all, and the check stopped 35 of them. With the app's own prompt it was 0 of 110, and 108 went through without a person. The price: a fifth of the fine sentences in ordinary marketing copy is stopped too. [Method, tables and limits](#results).
 
 ## What it does today
 
@@ -37,11 +39,61 @@ A multi-tenant SaaS that writes product copy for online shops and checks every s
 - **A webhook is only a hint.** Its signature and age are checked, its id is stored once, and then the state is read back from the provider. Messages that come twice, late or in the wrong order lead to the same result.
 - **Jobs live in the database.** Batches and their jobs are written in one transaction. When a worker is killed, its jobs go to another one, and after the last attempt the product is marked as failed and its credit given back.
 - **What a model says is untrusted.** Product data travels as data, never as instructions. Whatever comes back goes through the check in code, and an answer that was refused or cut off is not used.
+- **What is sent to a model:** the rows of one product, the limits of the channel, the words to avoid and the brand sample of the rule set. For a second try, also the first draft and what was wrong with it. The second reader gets the rows and the finished sentences. No names or addresses of people, and nothing about other products.
+
+## Results
+
+One blind run on 25 December 2026. Fresh Claude sessions got the prompts word for word as the app sends them and had seen neither the code nor the labels. Copy and second readings are by Claude Sonnet 5.6. Claude Opus 5.6 read all 2,034 sentences twice, in sessions that did not know of each other, and marked what the product data does not back; a third reading settled the 20 where the two disagreed. The rules and prompts were tuned on 40 other products and frozen in commit `7bff6db` before the held-out ones were answered.
+
+| Held-out set, 110 products | The app's prompt | An ordinary short prompt |
+| --- | --- | --- |
+| First drafts with something unsupported in them | 0 of 110 | 25 of 110 |
+| Unsupported sentences | 0 of 774 | 36 of 796 |
+| … stopped by the rules in code | – | 33 of 36 |
+| … stopped by the rules or the second reader | – | 35 of 36 |
+| Fine sentences stopped as well | 10 of 774 (1.3%) | 154 of 760 (20.3%) |
+
+| The whole pipeline with the app's prompt | |
+| --- | --- |
+| Passed without a person | 108 of 110 |
+| … with something unsupported in it | 0 |
+| … over a limit of the channel | 0 |
+
+To see what the check does with claims this model rarely makes, another session wrote 400 sentences on purpose, half of them wrong in one of ten ways. The rules stopped 198 of the 199 wrong ones and, because the fine ones were put in unusual words, 76 of the 201 fine ones.
+
+Read these numbers with care:
+
+- No errors in 110 texts still allows a true rate of up to 2.7% (95% confidence).
+- One wrong sentence got past both layers: "A handy size for a shelf, desk or bedside table", for a candle without any dimensions in its data.
+- Writer and labellers are models of one family and may share blind spots. Nobody has read all of it by hand. The rules, the prompts and the choice of products have the same author.
+- The products are invented and tidier than a real shop's file.
+- The answers came from chat sessions that got many requests at once, not from single API calls. No other model has been tried.
+
+The raw answers, the labels and every sentence that was missed or stopped for nothing are in [eval/](eval), and [docs/evaluation.md](docs/evaluation.md) has the method. `npx tsx eval/report.ts test --list` replays it without a key, and so does `npm test`.
+
+## Security review
+
+The review went by lists, not by examples: every item of a list is tried, and most of the lists are read from the code, so a new page or operation is tried without anybody adding it.
+
+| Tried | How much |
+| --- | --- |
+| Every operation, called by everybody who should be turned away | 61 operations |
+| Every text and number an operation takes, replaced by hostile ones (zero bytes, half characters, SQL, scripts, templates, 200,000 letters) | 54 team operations, 20 values for a text, 8 for a number |
+| Such texts in every column of a product file, through import, writing, checking and five exports | 29 texts, 11 columns, 2 encodings |
+| Every address a signed-in person can open, with hostile values for every parameter | 17 values |
+| Claims no data backs, in disguise (look-alike letters, invisible characters, spelled out, as hashtags) | 40 claims, 26 disguises, 6 sentences |
+| Every row of all 600 products, turned into something false | 9 kinds of false statement |
+| Instructions to an AI in every column and in the column names | 8 instructions, 3 positions |
+
+It found real holes, all fixed and now tested: a zero byte in any text led to a server error, the word "constructor" in a product name broke the check, rows of stars and green leaves passed because only words were read, "not dishwasher safe" was accepted for a product that is, and a part could be said to be made of the material of another part.
+
+This is a review by the author and not a penetration test by somebody else.
 
 ## Known limits
 
-- The check reads words and sentence patterns, not meaning. A promise in a wording nobody thought of can get through. That is what the spot check is for; how often it happens has not been measured yet.
-- **No real model has written anything here yet.** Both providers are built from their documentation and tested against a local server that answers the way the documentation says.
+- The check reads words and sentence patterns, not meaning. A promise in a wording nobody thought of can get through; the spot check is there to find out how often that happens with your products.
+- It is strict. In ordinary marketing copy it also stops about one fine sentence in five, so checking a shop's old copy means some reading. Old copy goes through the rules in code alone, without the second reader.
+- **No request has gone to Anthropic or OpenAI from this app.** The copy in the evaluation was written by Claude in separate sessions. Both providers are built from their documentation and tested against a local server that answers the way the documentation says.
 - **No request has gone to Stripe.** The calls are held against [stripe-mock](https://github.com/stripe/stripe-mock), which knows Stripe's API description and no state. The stand-in knows no taxes, trials, coupons, partial amounts or invoices.
 - The shop is a stand-in on the same machine. There is no connection to a real shop system.
 - Deleting a team keeps the accounts of its members, because they may belong to other teams. There is no page yet to delete an account. The payment provider keeps its own records of past payments.
@@ -80,7 +132,7 @@ Every setting is explained in [.env.example](.env.example). To let a real model 
 ```bash
 npm run lint
 npm run typecheck
-npm test                # unit tests, and tests against PostgreSQL in a database of their own
+npm test                # unit tests, the replay of the evaluation, and tests against PostgreSQL in a database of their own
 npm run test:e2e        # builds the app and drives it with Chrome; stop `npm run dev` first
 
 docker compose --profile contract up -d stripe-mock

@@ -101,6 +101,7 @@ test.each([
   // Only half of it is in the data.
   [true, "Not oven safe."],
   [true, "Not waterproof."],
+  [true, "Not food safe."],
   [true, "Rub in a liter of oil now and then."],
 ] as const)("marked: %s, %s", (wrong, text) => {
   expect(flagged(pan, text)).toBe(wrong);
