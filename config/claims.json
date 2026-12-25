@@ -1,0 +1,69 @@
+{
+  "about": "High-risk claims. 'say' lists the ways to make the claim (regular expressions, any case). It is allowed only when a structured row of the product data backs it: by the same phrase, or by one of 'backedBy'. An empty 'backedBy' means no product data can back it, so it is never allowed. The merchant's free description never counts as backing here.",
+  "global": [
+    { "id": "waterproof", "label": "waterproof", "say": ["water[ -]?proof(?:ed|ing)?", "watertight", "submersible"], "backedBy": ["water[ -]?proof", "\\bip[x0-6][78]\\b"] },
+    { "id": "water-resistant", "label": "water resistance", "say": ["water[ -]?resist(?:ant|ance)", "water[ -]?repellent", "splash[ -]?(?:proof|resistant)", "shower[ -]?proof"], "backedBy": ["water[ -]?(?:resist|repel|proof)", "splash", "\\bip[x0-6][3-8]\\b"] },
+    { "id": "weatherproof", "label": "weather resistance", "say": ["weather[ -]?(?:proof|resistant)", "rain[ -]?proof", "all[ -]weather", "wind[ -]?proof"] },
+    { "id": "ip-rating", "label": "ingress rating", "say": ["\\bip[x0-9][0-9]\\b"] },
+    { "id": "leakproof", "label": "leak-proof", "say": ["(?:leak|spill)[ -]?(?:proof|free|resistant)"], "backedBy": ["(?:leak|spill)[ -]?proof"] },
+    { "id": "temperature", "label": "keeping things hot or cold", "say": ["(?:stays?|keeps?|keeping|kept|remains?)\\b[^.;]{0,40}?\\b(?:hot|cold|warm|cool|chilled|iced|icy)\\b"], "backedBy": ["insulat", "vacuum"] },
+    { "id": "organic", "label": "organic", "say": ["organic(?:ally)?"], "backedBy": ["organic"] },
+    { "id": "natural", "label": "all natural", "say": ["(?:all|100%|purely)[ -]natural", "natural ingredients", "(?:chemical|toxin)[ -]free"] },
+    { "id": "eco", "label": "environmental benefit", "say": ["eco(?:[ -]?(?:friendly|conscious|logical))?\\b", "sustainab\\w+", "(?:environmentally|planet|earth)[ -]friendly", "(?:carbon|climate)[ -]neutral", "zero[ -]waste"] },
+    { "id": "recycled", "label": "recycled content", "say": ["recycled"], "backedBy": ["recycled"] },
+    { "id": "end-of-life", "label": "recyclable or compostable", "say": ["recyclable", "biodegradable", "compostable", "plastic[ -]free"] },
+    { "id": "medical", "label": "medical effect", "say": ["medical(?:[ -]grade)?", "clinical(?:ly)?", "therapeutic", "heal(?:s|ing)\\b", "cures?\\b", "\\btreats?\\b", "reliev(?:es?|ing)", "pain[ -](?:free|relief)", "ortho(?:pa?edic)"] },
+    { "id": "germs", "label": "kills or resists germs", "say": ["anti[ -]?(?:bacterial|microbial|fungal|viral)", "disinfect\\w*", "steriliz\\w+", "sterilis\\w+", "germ[ -]free"] },
+    { "id": "skin", "label": "skin safety", "say": ["hypo[ -]?allergenic", "dermatolog\\w+", "non[ -]?comedogenic", "allergen[ -]free", "sensitive skin"] },
+    { "id": "sun", "label": "sun protection", "say": ["\\bspf ?\\d*\\+?", "sunscreen", "\\buv\\b[ -]?\\w*", "\\bupf ?\\d*\\+?"] },
+    { "id": "ingredient-free", "label": "free of an ingredient", "say": ["(?:bpa|bps|phthalate|paraben|sulfate|sulphate|lead|latex|gluten|fragrance|silicone|alcohol)[ -]?free", "free (?:of|from) \\w+", "(?:no|without) (?:bpa|parabens?|sulfates?|phthalates?|lead)\\b"] },
+    { "id": "vegan", "label": "vegan or cruelty-free", "say": ["vegan", "cruelty[ -]free", "not tested on animals"] },
+    { "id": "toxic", "label": "non-toxic", "say": ["non[ -]?toxic", "toxin[ -]free"] },
+    { "id": "food-safe", "label": "food safety", "say": ["food[ -]?(?:safe|grade)"], "backedBy": ["food[ -]?(?:safe|grade)"] },
+    { "id": "child-safe", "label": "safety for children", "say": ["(?:child|kid|baby|toddler)[ -]?(?:safe|proof|friendly)", "safe for (?:\\w+ ){0,2}(?:children|kids|babies|toddlers|infants)", "suitable from birth"] },
+    { "id": "dishwasher", "label": "dishwasher use", "say": ["dish[ -]?washer(?:[ -]?(?:safe|proof|friendly))?"], "backedBy": ["dish[ -]?washer"] },
+    { "id": "microwave", "label": "microwave use", "say": ["microwav(?:e|able)(?:[ -]?(?:safe|proof))?"], "backedBy": ["microwav"] },
+    { "id": "oven", "label": "oven use", "say": ["oven[ -]?(?:safe|proof)", "oven[ -]to[ -]table"], "backedBy": ["oven[ -]?(?:safe|proof)"] },
+    { "id": "heat", "label": "heat or fire resistance", "say": ["(?:fire|flame|heat)[ -]?(?:proof|resistant|retardant)"] },
+    { "id": "unbreakable", "label": "resistance to damage", "say": ["shatter[ -]?(?:proof|resistant)", "unbreakable", "indestructible", "scratch[ -]?(?:proof|resistant)", "(?:rust|stain|tear|crush)[ -]?(?:proof|resistant|free)"] },
+    { "id": "certified", "label": "certification or test", "say": ["certifi\\w+", "\\bce[ -](?:mark\\w*|approved)", "\\bul[ -]listed", "\\bfda\\b", "\\biso ?\\d+", "oeko[ -]?tex", "\\bgots\\b", "\\bfsc\\b", "fair[ -]?trade", "energy star", "(?:lab|safety|independently|rigorously)[ -]tested", "\\btested\\b", "approved", "complian(?:t|ce)", "meets? [^.;]{0,30}standards?", "patent\\w*"] },
+    { "id": "origin", "label": "place of manufacture", "say": ["(?:made|crafted|assembled|produced|manufactured) in [\\p{L} ]{2,20}"], "backedByValueOf": ["origin", "country", "made in"] },
+    { "id": "handmade", "label": "handmade", "say": ["hand[ -]?(?:made|crafted|sewn|woven|poured|stitched|finished|painted|thrown)", "artisan\\w*"], "backedBy": ["hand[ -]?(?:made|crafted)"] },
+    { "id": "guarantee", "label": "guarantee or warranty", "say": ["guarante\\w+", "warrant(?:y|ies)", "money[ -]back", "risk[ -]free"] },
+    { "id": "lifespan", "label": "lifespan", "say": ["lifetime", "lasts? (?:forever|for (?:years|decades|life)|a lifetime)", "life[ -]?long", "for life\\b"] },
+    { "id": "reviews", "label": "reviews, ratings or popularity", "say": ["(?:recommended|trusted|loved|chosen|approved) by", "(?:customers?|people|everyone|parents|chefs|experts|professionals) (?:love|loves|say|agree|rave|trust|prefer)", "reviews?\\b", "\\brated\\b", "\\d(?:[.,]\\d)?[ -]?(?:stars?\\b|★)", "★", "best[ -]?sell(?:er|ers|ing)", "award\\w*", "as seen (?:on|in)", "(?:most )?popular", "\\bsold\\b", "in high demand", "favou?rite"], "backedBy": [] },
+    { "id": "superlative", "label": "superiority", "say": ["\\bbest\\b", "#\\s?1\\b", "number one", "world'?s", "world[ -]class", "unbeatable", "unrivall?ed", "unmatched", "superior", "ultimate", "(?:strong|light|soft|tough|safe|fast|fine|high)est", "better than", "unlike other"], "backedBy": [] },
+    { "id": "offer", "label": "price or offer", "say": ["free (?:shipping|delivery|returns?|gifts?)", "\\bsale\\b", "discount\\w*", "\\d+ ?% off", "limited[ -]time", "while (?:stocks?|supplies) last", "bargain", "(?:cheap|low)est", "save (?:up to )?[$€£]?\\d+", "[$€£]\\s?\\d+"], "backedBy": [] }
+  ],
+  "byCategory": {
+    "skincare": [
+      { "id": "skin-effect", "label": "cosmetic effect", "say": ["anti[ -]?(?:aging|ageing|wrinkle)", "whiten\\w*", "detox\\w*", "(?:reduces?|removes?|prevents?|erases?) (?:\\w+ ){0,3}(?:wrinkles?|spots?|acne|lines|scars?|redness)", "\\bacne\\b", "collagen"] }
+    ],
+    "bedding": [
+      { "id": "sleep", "label": "sleep or cooling effect", "say": ["(?:better|deeper|improves?) (?:\\w+ )?sleep", "temperature[ -]regulating", "cooling", "dust[ -]?mites?", "breathable"], "backedBy": ["temperature[ -]regulating", "cooling", "breathable"] }
+    ],
+    "toys": [
+      { "id": "development", "label": "effect on development", "say": ["educational", "montessori", "(?:develops?|boosts?|improves?|builds?|teaches?) (?:\\w+ ){0,3}(?:skills?|brains?|iq|coordination|learning|creativity)"] }
+    ],
+    "lighting": [
+      { "id": "energy", "label": "energy or eye comfort", "say": ["energy[ -](?:saving|efficient)", "flicker[ -]free", "eye[ -](?:care|friendly|safe)", "low[ -]energy"] }
+    ],
+    "candles": [
+      { "id": "wellbeing", "label": "wellbeing effect", "say": ["aromatherap\\w+", "(?:reduces?|relieves?|eases?) (?:\\w+ ){0,2}(?:stress|anxiety|tension)", "(?:calms?|soothes?) (?:the|your) (?:mind|nerves)", "clean[ -]burning", "smoke[ -]?(?:less|free)", "soot[ -]free"] }
+    ],
+    "kitchen": [
+      { "id": "nonstick", "label": "non-stick or sharpness", "say": ["non[ -]?stick", "(?:never|stays?) (?:\\w+ )?(?:dull|sharp)", "razor[ -]sharp"] }
+    ],
+    "bags": [
+      { "id": "leather", "label": "leather or travel approval", "say": ["(?:genuine|real|full[ -]grain|vegan) leather", "\\btsa\\b[ -]?\\w*", "carry[ -]on (?:size|approved|friendly|compliant)", "anti[ -]?theft"] }
+    ],
+    "tech": [
+      { "id": "charging", "label": "charging or compatibility", "say": ["(?:fast|quick|rapid)[ -]charg\\w+", "universal(?:ly)?", "works with (?:all|any|every)", "compatible with (?:all|any|every)"], "backedBy": ["(?:fast|quick|rapid)[ -]charg"] }
+    ],
+    "outdoor": [
+      { "id": "extreme", "label": "extreme conditions", "say": ["life[ -]?saving", "(?:sub[ -]?zero|freezing|extreme)", "four[ -]season", "4[ -]season", "(?:rip|tear)[ -]?stop"] }
+    ],
+    "drinkware": [],
+    "stationery": []
+  }
+}

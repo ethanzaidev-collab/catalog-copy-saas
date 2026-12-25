@@ -1,0 +1,9 @@
+{
+  "id": "social-shop",
+  "name": "Social shop card",
+  "summary": "Small card in a feed. One line and up to two bullets.",
+  "title": { "max": 40 },
+  "bullets": { "min": 0, "max": 2, "maxLength": 50 },
+  "description": { "max": 150 },
+  "bannedTerms": ["link in bio", "dm us", "buy now", "cheap"]
+}

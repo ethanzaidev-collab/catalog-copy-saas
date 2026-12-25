@@ -1,0 +1,9 @@
+{
+  "id": "storefront",
+  "name": "Own storefront",
+  "summary": "Product page of the merchant's own shop. Room for a fuller description.",
+  "title": { "max": 70 },
+  "bullets": { "min": 3, "max": 5, "maxLength": 110 },
+  "description": { "max": 600 },
+  "bannedTerms": ["click here", "buy now", "cheap"]
+}

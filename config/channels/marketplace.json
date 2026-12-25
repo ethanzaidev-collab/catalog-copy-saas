@@ -1,0 +1,9 @@
+{
+  "id": "marketplace",
+  "name": "Marketplace listing",
+  "summary": "Listing next to other sellers. Tight title, short bullets, no sales talk.",
+  "title": { "max": 60 },
+  "bullets": { "min": 3, "max": 5, "maxLength": 80 },
+  "description": { "max": 400 },
+  "bannedTerms": ["free shipping", "best seller", "sale", "discount", "contact us", "buy now", "cheap", "new"]
+}

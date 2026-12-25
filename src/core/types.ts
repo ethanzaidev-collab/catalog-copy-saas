@@ -1,0 +1,100 @@
+/** Shapes shared by the importer, the generators, the fact check and the screens. No I/O in src/core. */
+
+/** One numbered row of the product tag. "text" is the merchant's free description, which is trusted less. */
+export interface Field {
+  id: string;
+  label: string;
+  value: string;
+  kind: "structured" | "text";
+}
+
+export interface ProductFacts {
+  sku: string;
+  name: string;
+  category: string;
+  fields: Field[];
+}
+
+/** A sentence, bullet or title, with the rows its writer says it is based on. */
+export interface Segment {
+  text: string;
+  sources: string[];
+}
+
+export interface Copy {
+  title: Segment;
+  bullets: Segment[];
+  description: Segment[];
+}
+
+export type RuleId =
+  | "risk-claim"
+  | "measurement"
+  | "number"
+  | "contradiction"
+  | "wrong-part"
+  | "not-in-data"
+  | "bad-source"
+  | "link"
+  | "banned-term";
+
+export type Mark =
+  | { start: number; end: number; status: "supported"; field: string }
+  | { start: number; end: number; status: "unsupported"; rule: RuleId; message: string };
+
+export type SegmentPath = "title" | `bullets.${number}` | `description.${number}`;
+
+export interface SegmentReport {
+  path: SegmentPath;
+  marks: Mark[];
+}
+
+export interface LimitProblem {
+  part: "title" | "bullets" | "description";
+  message: string;
+}
+
+export interface Report {
+  /** True when nothing is unsupported and every hard limit holds. Only clean copy can pass without a person. */
+  clean: boolean;
+  unsupported: number;
+  segments: SegmentReport[];
+  limits: LimitProblem[];
+}
+
+export interface Channel {
+  id: string;
+  name: string;
+  summary: string;
+  title: { max: number };
+  bullets: { min: number; max: number; maxLength: number };
+  description: { max: number };
+  bannedTerms: string[];
+}
+
+export interface Voice {
+  tone: "plain" | "warm" | "crisp";
+  /** Words the brand never uses. Checked in code like a channel's banned terms. */
+  avoid: string[];
+  /** Optional sample of the brand's own copy. Untrusted text: it is data for the model, not an instruction. */
+  sample: string;
+}
+
+export const DEFAULT_VOICE: Voice = { tone: "plain", avoid: [], sample: "" };
+
+export function segmentsOf(copy: Copy): { path: SegmentPath; segment: Segment }[] {
+  return [
+    { path: "title" as const, segment: copy.title },
+    ...copy.bullets.map((segment, index) => ({ path: `bullets.${index}` as const, segment })),
+    ...copy.description.map((segment, index) => ({ path: `description.${index}` as const, segment })),
+  ];
+}
+
+export function descriptionText(copy: Copy): string {
+  return copy.description.map((segment) => segment.text).join(" ");
+}
+
+/** Length as a person counts it, so an accent or an emoji is not counted twice. */
+export function lengthOf(text: string): number {
+  return [...text].length;
+}
