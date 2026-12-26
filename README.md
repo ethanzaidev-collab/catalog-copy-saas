@@ -1,5 +1,7 @@
 # Factseam
 
+[![tests](https://github.com/ethanzaidev-collab/catalog-copy-saas/actions/workflows/tests.yml/badge.svg)](https://github.com/ethanzaidev-collab/catalog-copy-saas/actions/workflows/tests.yml)
+
 A multi-tenant SaaS that writes product copy for online shops and checks every statement against the product data. A claim the data does not back is marked and waits for a person.
 
 *This is a personal demo project on synthetic data. The shops, people and products in it are invented.*
