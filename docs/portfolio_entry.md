@@ -1,4 +1,4 @@
-# Upwork portfolio entry
+# Portfolio entry
 
 The numbers below are the ones in the README, from the blind run of 25 December 2026 with Claude Sonnet 5.6. Change both together if the evaluation is run again.
 
@@ -12,7 +12,7 @@ Full-Stack AI Developer (personal demo project, built end to end)
 
 ## Description for the form
 
-Upwork's form takes 600 characters at most ([its help page](https://support.upwork.com/hc/en-us/articles/360016144974), read on 25 December 2026). This one has 581:
+For a form that takes 600 characters at most. This one has 581:
 
 Shops want AI to write product copy but cannot publish it unread: a model that sounds right still says "waterproof" about a product whose data does not. Factseam is a multi-tenant SaaS I built end to end. It ties every statement to the row of product data behind it; what no row backs is marked red and cannot pass without a person. In a blind run on 110 held-out products (Claude Sonnet 5.6), an ordinary prompt wrote 36 unsupported sentences and the check stopped 35; the app's own prompt wrote none. Teams, roles, credits, test-mode payments, API. Personal demo, synthetic data.
 
